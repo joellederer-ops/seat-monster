@@ -14,5 +14,8 @@ A printable, one-page classroom seating chart with student cards, paper daily-tr
 3. Drag students between desks, click a desk to edit it, or set desks to **LOG** for the assignment log.
 4. Click **Print / Save as PDF**. The chart always fits on one page (US Letter).
 
+## Rebuilding a chart from a printed PDF
+Every printed page carries an invisible copy of what is on the chart (heading, layout, seats and only the card fields that are switched on), as 1px white text plus a tiny `seatmonster:` link. **Freeze / Thaw → Start from a printed PDF** reads it back inside the browser; the PDF is never uploaded. Unplaced students are not printed, so they are not in the PDF.
+
 ## Logo
 The sidebar and browser-tab icon use a small crop of the Seat Monster logo, embedded inside `index.html` (`const LOGO_SRC`) so the single file still works offline. To swap it, set `LOGO_SRC` to another image file name in the same folder, or to a `data:` URL.

@@ -149,6 +149,8 @@ td:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#0f172a;color:#fff;padding:8px 14px;border-radius:8px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:60;max-width:90vw}
 .toast.show{opacity:.95}
 .hidden{display:none!important}
+/* Restore data printed invisibly on the page (see "PDF restore" in the script) */
+.pdfdata{display:none}
 
 /* ---------- Print: exactly one page ---------- */
 @media print{
@@ -161,6 +163,9 @@ td:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
     overflow:hidden;page-break-inside:avoid;break-inside:avoid}
   .sheet.portrait{width:min(8in,100vw)!important;height:min(10.45in,100vh)!important}
   .desk.blank .add{display:none}
+  .pdfdata{display:block;position:absolute;left:0;right:0;bottom:0;color:#fff;font-size:1px;line-height:1.1;
+    word-break:break-all;overflow-wrap:anywhere;pointer-events:none;font-family:Arial,Helvetica,sans-serif}
+  .pdfdata a{color:#fff;text-decoration:none}
   [contenteditable]:hover,[contenteditable]:focus{background:none}
   *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
@@ -250,8 +255,11 @@ td:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
         <button class="btn" id="saveBackup">Freeze this class to a file</button>
         <button class="btn" id="saveAll">Freeze all classes to a file</button>
         <button class="btn" id="loadBackup">Thaw a freeze file…</button>
+        <button class="btn" id="loadPdf">Start from a printed PDF…</button>
       </div>
       <input type="file" id="fileIn" accept=".json,application/json" class="hidden">
+      <input type="file" id="pdfIn" accept=".pdf,application/pdf" class="hidden">
+      <p class="tip">Lost your chart? <b>Start from a printed PDF</b> rebuilds it from any PDF saved with Print / Save as PDF (from this version on). It brings back exactly what is printed on the chart, with full names. Unplaced students are not printed, so they are not included.</p>
     </details>
   </aside>
 
@@ -282,6 +290,7 @@ td:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
           </div>
           <div class="sh-grid" id="grid"></div>
           <div class="sh-banner" contenteditable="true" spellcheck="false" data-f="banner"></div>
+          <div class="pdfdata" id="pdfData" aria-hidden="true"><a id="pdfLink" href="#">.</a> <span id="pdfText"></span></div>
         </div>
       </div>
     </div>
@@ -702,6 +711,7 @@ function renderSheet(){
 
   // printed page orientation
   $('#pageStyle').textContent = '@page { size: letter ' + c.orientation + '; margin: 0.25in; }';
+  updatePdfData();
   fitSheet();
 }
 
@@ -1037,7 +1047,7 @@ $('#t_double').addEventListener('change', e => { cur().double = e.target.checked
 // inline editing on the chart itself
 $$('#sheet [data-f]').forEach(n => {
   n.addEventListener('focus', () => { if (n.dataset.f === 'weekOf' && !cur().weekOf) n.textContent = ''; });
-  n.addEventListener('input', () => { cur()[n.dataset.f] = str(n.textContent.replace(/\s+/g, ' ').trim()); save(); renderSidebar(); });
+  n.addEventListener('input', () => { cur()[n.dataset.f] = str(n.textContent.replace(/\s+/g, ' ').trim()); save(); renderSidebar(); updatePdfData(); });
   n.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); n.blur(); } });
   n.addEventListener('blur', () => renderSheet());
 });
@@ -1104,12 +1114,233 @@ $('#fileIn').addEventListener('change', e => {
   rd.readAsText(f);
 });
 
+
+/* ============================ PDF restore ============================
+   When the chart is printed, an invisible copy of what is ON the chart
+   (heading, layout, seats, and only the card fields that are switched on)
+   is printed with it, twice:
+     1. as a tiny link  seatmonster:SM1.<data>.<check>  (PDF link annotation)
+     2. as 1px white text  SM1.<data>.<check>            (PDF text, fallback)
+   <data> is base64url JSON, <check> an 8-hex-digit checksum.
+   "Start from a printed PDF" reads it back. Everything runs in this page:
+   the PDF is never uploaded anywhere. Unplaced students are not printed,
+   so they are not stored in the PDF either.
+   ===================================================================== */
+const PDF_MARK = 'SM1.';
+function fnv32(str){ let h = 0x811c9dc5; for (let i = 0; i < str.length; i++){ h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return ('0000000' + h.toString(16)).slice(-8); }
+function b64urlEncode(text){
+  const bytes = new TextEncoder().encode(text); let bin = '';
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function b64urlDecode(b64){
+  b64 = b64.replace(/-/g, '+').replace(/_/g, '/'); while (b64.length % 4) b64 += '=';
+  const bin = atob(b64); const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new TextDecoder().decode(bytes);
+}
+function printableClass(c){
+  const sh = c.show;
+  return {
+    v:1, name:c.name, course:c.course, teacher:c.teacher, term:c.term, weekOf:c.weekOf, banner:c.banner,
+    cols:c.cols, rows:c.rows, orientation:c.orientation, show:Object.assign({}, sh),
+    cycleLen:c.cycleLen, dayPattern:c.dayPattern, customDays:c.customDays, double:c.double, periodA:c.periodA, periodB:c.periodB,
+    grid: c.grid.map(row => row.map(cell => {
+      if (cell.type === 'log') return { type:'log' };
+      if (cell.type !== 'student') return 0;
+      const s = cell.s;
+      return { type:'student', s:{ first:s.first, last:s.last, group: sh.group ? s.group : '', tags: sh.tags ? s.tags : [], metric: sh.metric ? s.metric : '' } };
+    }))
+  };
+}
+function updatePdfData(){
+  const data = b64urlEncode(JSON.stringify(printableClass(cur())));
+  const code = PDF_MARK + data + '.' + fnv32(data);
+  $('#pdfLink').setAttribute('href', 'seatmonster:' + code);
+  $('#pdfText').textContent = code;
+}
+function findPdfCode(text){
+  const re = /SM1\.([A-Za-z0-9_-]+)\.([0-9a-f]{8})/g; let m;
+  while ((m = re.exec(text))){
+    if (fnv32(m[1]) !== m[2]) continue;
+    try { return JSON.parse(b64urlDecode(m[1])); } catch(e){}
+  }
+  return null;
+}
+
+// --- a small, forgiving PDF reader (just enough to find our text) ---
+async function inflate(bytes){
+  if (typeof DecompressionStream === 'undefined') return null;
+  const ds = new DecompressionStream('deflate');
+  const writer = ds.writable.getWriter();
+  writer.write(bytes).catch(() => {}); writer.close().catch(() => {});
+  const reader = ds.readable.getReader(); const parts = []; let n = 0;
+  try { for(;;){ const r = await reader.read(); if (r.done) break; parts.push(r.value); n += r.value.length; } }
+  catch(e){ /* trailing bytes after the data: keep what we have */ }
+  const out = new Uint8Array(n); let o = 0; for (const p of parts){ out.set(p, o); o += p.length; }
+  return out;
+}
+const latin1 = bytes => { let s = ''; for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192)); return s; };
+
+async function readPdfObjects(bytes){
+  const raw = latin1(bytes);
+  const objs = {};   // num -> {dict, data (string, decoded stream) }
+  const re = /(\d+)\s+\d+\s+obj\b/g; let m;
+  const heads = [];
+  while ((m = re.exec(raw))) heads.push({ num:+m[1], start: m.index + m[0].length });
+  for (let i = 0; i < heads.length; i++){
+    const h = heads[i];
+    const end = i + 1 < heads.length ? heads[i+1].start : raw.length;
+    let body = raw.slice(h.start, end);
+    const eo = body.indexOf('endobj'); if (eo >= 0 && body.indexOf('stream') < 0) body = body.slice(0, eo);
+    const si = body.search(/\bstream\r?\n/);
+    if (si < 0){ objs[h.num] = { dict: body }; continue; }
+    const dict = body.slice(0, si);
+    let ds = h.start + si + 6; if (raw[ds] === '\r') ds++; if (raw[ds] === '\n') ds++;
+    let de = raw.indexOf('endstream', ds); if (de < 0) de = end;
+    let len = de - ds;
+    const lm = dict.match(/\/Length\s+(\d+)(\s+\d+\s+R)?/);
+    if (lm && !lm[2] && +lm[1] <= len) len = +lm[1];
+    let data = bytes.subarray(ds, ds + len);
+    if (/\/FlateDecode/.test(dict)){ const inf = await inflate(data); data = inf || new Uint8Array(0); }
+    objs[h.num] = { dict, data: latin1(data) };
+  }
+  // objects packed inside object streams
+  for (const k of Object.keys(objs)){
+    const o = objs[k];
+    if (!o.data || !/\/Type\s*\/ObjStm/.test(o.dict)) continue;
+    const first = +((o.dict.match(/\/First\s+(\d+)/) || [])[1] || 0);
+    const nums = o.data.slice(0, first).trim().split(/\s+/).map(Number);
+    for (let j = 0; j < nums.length; j += 2){
+      const a = first + nums[j+1], b = j + 3 < nums.length ? first + nums[j+3] : o.data.length;
+      if (!objs[nums[j]]) objs[nums[j]] = { dict: o.data.slice(a, b) };
+    }
+  }
+  return { raw, objs };
+}
+
+function parseCMap(str){
+  const map = {}; let codeLen = 1;
+  const hexToStr = h => { let out = ''; for (let i = 0; i + 3 < h.length + 0; i += 4) out += String.fromCharCode(parseInt(h.substr(i, 4), 16)); if (h.length === 2) out = String.fromCharCode(parseInt(h, 16)); return out; };
+  const cs = str.match(/begincodespacerange\s*<([0-9A-Fa-f]+)>/); if (cs) codeLen = cs[1].length / 2;
+  str.replace(/beginbfchar([\s\S]*?)endbfchar/g, (_, blk) => {
+    blk.replace(/<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>/g, (__, a, b) => { map[parseInt(a, 16)] = hexToStr(b); codeLen = a.length / 2; });
+  });
+  str.replace(/beginbfrange([\s\S]*?)endbfrange/g, (_, blk) => {
+    blk.replace(/<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*(<([0-9A-Fa-f]+)>|\[([^\]]*)\])/g, (__, lo, hi, ___, dst, arr) => {
+      codeLen = lo.length / 2;
+      const a = parseInt(lo, 16), b = parseInt(hi, 16);
+      if (dst != null){ const base = parseInt(dst, 16); for (let c = a; c <= b && c - a < 65536; c++) map[c] = String.fromCharCode(base + (c - a)); }
+      else { const list = arr.match(/<([0-9A-Fa-f]+)>/g) || []; list.forEach((x, i) => { map[a + i] = hexToStr(x.slice(1, -1)); }); }
+    });
+  });
+  return { map, codeLen };
+}
+
+function pdfText(objs){
+  const ref = v => { const m = v && v.match(/^(\d+)\s+\d+\s+R/); return m ? objs[+m[1]] : null; };
+  // font resource name -> cmap
+  const cmapOf = {};
+  const fontCMap = fontObj => {
+    if (!fontObj) return null;
+    const t = fontObj.dict.match(/\/ToUnicode\s+(\d+)\s+\d+\s+R/);
+    const o = t && objs[+t[1]];
+    return o && o.data ? parseCMap(o.data) : null;
+  };
+  for (const k of Object.keys(objs)){
+    const d = objs[k].dict; const fm = d.match(/\/Font\s*(<<([\s\S]*?)>>|(\d+\s+\d+\s+R))/);
+    if (!fm) continue;
+    const inner = fm[2] != null ? fm[2] : ((ref(fm[3]) || {}).dict || '');
+    inner.replace(/\/([^\s\/<>\[\]()]+)\s+(\d+)\s+\d+\s+R/g, (_, name, num) => { if (!(name in cmapOf)) cmapOf[name] = fontCMap(objs[+num]); });
+  }
+  let out = '';
+  for (const k of Object.keys(objs)){
+    const src = objs[k].data;
+    if (!src || src.indexOf('BT') < 0) continue;
+    let font = null, lastName = null, i = 0;
+    const emit = bytesStr => {
+      if (!font){ out += bytesStr; return; }
+      for (let j = 0; j + font.codeLen <= bytesStr.length; j += font.codeLen){
+        let code = 0; for (let q = 0; q < font.codeLen; q++) code = code * 256 + bytesStr.charCodeAt(j + q);
+        const u = font.map[code]; if (u != null) out += u;
+      }
+    };
+    while (i < src.length){
+      const ch = src[i];
+      if (ch === '%'){ while (i < src.length && src[i] !== '\n' && src[i] !== '\r') i++; continue; }
+      if (ch === '/'){ let j = i + 1; while (j < src.length && !/[\s\/<>\[\]()]/.test(src[j])) j++; lastName = src.slice(i + 1, j); i = j; continue; }
+      if (ch === '('){
+        let depth = 1, j = i + 1, str = '';
+        while (j < src.length && depth > 0){
+          const c = src[j];
+          if (c === '\\'){
+            const n = src[j+1];
+            if (/[0-7]/.test(n)){ let o = n, q = j + 2; while (o.length < 3 && /[0-7]/.test(src[q])) o += src[q++]; str += String.fromCharCode(parseInt(o, 8) & 255); j = q; continue; }
+            const esc = { n:'\n', r:'\r', t:'\t', b:'\b', f:'\f' }[n];
+            if (n === '\r' || n === '\n'){ j += 2; if (n === '\r' && src[j] === '\n') j++; continue; }
+            str += esc != null ? esc : n; j += 2; continue;
+          }
+          if (c === '(') depth++; else if (c === ')'){ depth--; if (!depth) break; }
+          str += c; j++;
+        }
+        emit(str); i = j + 1; continue;
+      }
+      if (ch === '<' && src[i+1] !== '<'){
+        const j = src.indexOf('>', i); const hex = src.slice(i + 1, j).replace(/\s+/g, '');
+        let str = ''; for (let q = 0; q < hex.length; q += 2) str += String.fromCharCode(parseInt((hex.substr(q, 2) + '0').slice(0, 2), 16));
+        emit(str); i = j + 1; continue;
+      }
+      if (/[A-Za-z']/.test(ch)){
+        let j = i; while (j < src.length && /[A-Za-z'*"]/.test(src[j])) j++;
+        const op = src.slice(i, j);
+        if (op === 'Tf') font = (lastName && cmapOf[lastName]) || null;
+        i = j; continue;
+      }
+      i++;
+    }
+  }
+  return out;
+}
+
+async function restoreFromPdf(file){
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  if (latin1(bytes.subarray(0, 1024)).indexOf('%PDF') < 0) throw new Error('That file is not a PDF.');
+  // 1) the link: fast, works even when text is stored oddly
+  let found = findPdfCode(latin1(bytes).replace(/\\\r?\n/g, ''));
+  let objs = null;
+  if (!found){
+    const parsed = await readPdfObjects(bytes); objs = parsed.objs;
+    const allLinks = Object.values(objs).map(o => o.dict + (o.data || '')).join('\n');
+    found = findPdfCode(allLinks.replace(/\\\r?\n/g, ''));
+  }
+  // 2) the invisible text
+  if (!found && objs) found = findPdfCode(pdfText(objs).replace(/\s+/g, ''));
+  if (!found) throw new Error('No Seat Monster chart data was found in this PDF. Only PDFs printed from Seat Monster (this version or newer) can be used.');
+  return found;
+}
+
+$('#loadPdf').addEventListener('click', () => $('#pdfIn').click());
+$('#pdfIn').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  let data;
+  try { data = await restoreFromPdf(f); }
+  catch(err){ alert('Could not use that PDF. ' + (err && err.message ? err.message : '')); return; }
+  let c;
+  try { c = normalizeClass(data); } catch(err){ alert('The chart data in this PDF is damaged.'); return; }
+  c.id = uid();
+  const n = allStudents(c).length;
+  if (!confirm('Found "' + c.name + '" with ' + n + ' students in this PDF.\n\nAdd it as a new class called "' + c.name + ' (from PDF)"?')) return;
+  c.name = c.name + ' (from PDF)';
+  addClass(c); commit(); toast('Chart rebuilt from the PDF.');
+});
+
 /* ============================ Misc ============================ */
 $('#printBtn').addEventListener('click', () => window.print());
 $('#printBtn2').addEventListener('click', () => window.print());
 $('#togglePanel').addEventListener('click', () => { document.body.classList.toggle('panel-hidden'); fitSheet(); });
 window.addEventListener('resize', fitSheet);
-window.addEventListener('beforeprint', () => { clearTimeout(saveTimer); StorageAdapter.save(state); });
+window.addEventListener('beforeprint', () => { clearTimeout(saveTimer); StorageAdapter.save(state); updatePdfData(); });
 
 if (LOGO_SRC){
   const img = document.createElement('img'); img.src = LOGO_SRC; img.alt = '';
