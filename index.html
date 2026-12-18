@@ -85,7 +85,25 @@ details.sec[open]>summary::after{transform:rotate(90deg)}
 [contenteditable]{outline:none;border-radius:2px}
 [contenteditable]:hover{background:#f1f5f9}
 [contenteditable]:focus{background:var(--accent-soft)}
-.sh-grid{flex:1 1 auto;position:relative;min-height:0}
+.sh-room{flex:1 1 auto;min-height:0;position:relative;display:grid;grid-template-columns:auto 1fr auto;grid-template-rows:auto 1fr auto;
+  grid-template-areas:"top top top" "left grid right" "bottom bottom bottom"}
+.sh-grid{grid-area:grid;position:relative;min-height:0;min-width:0}
+.sh-room .sh-banner{margin:0 auto}
+.sh-room.front-bottom .sh-banner{grid-area:bottom;margin-top:5px}
+.sh-room.front-top .sh-banner{grid-area:top;margin-bottom:5px}
+.sh-room.front-left .sh-banner,.sh-room.front-right .sh-banner{writing-mode:vertical-rl;min-width:0;min-height:40%;margin:auto 0;padding:24px 3px}
+.sh-room.front-left .sh-banner{grid-area:left;margin-right:5px;transform:rotate(180deg)}
+.sh-room.front-right .sh-banner{grid-area:right;margin-left:5px}
+.front-handle{position:absolute;cursor:grab;font-size:12px;line-height:1;color:var(--accent);background:#fff;border:1px solid var(--soft);border-radius:4px;padding:2px 4px;z-index:3;user-select:none;touch-action:none}
+.sh-room.dragging-front{outline:2px dashed var(--accent);outline-offset:2px}
+.edge-hint{position:absolute;background:var(--accent-soft);border:2px dashed var(--accent);z-index:2;pointer-events:none;display:none}
+.door{position:absolute;z-index:3;display:flex;align-items:center;justify-content:center;background:#fff;border:1.25px solid #000;border-radius:2px;
+  font-size:6.5pt;font-weight:800;letter-spacing:.08em;color:#000;cursor:grab;user-select:none;touch-action:none;box-sizing:border-box}
+.door.h{width:46px;height:12px;transform:translate(-50%,0)}
+.door.v{width:12px;height:46px;transform:translate(0,-50%);writing-mode:vertical-rl}
+.door .x{position:absolute;top:-8px;right:-8px;width:14px;height:14px;border-radius:50%;background:#b91c1c;color:#fff;font-size:10px;line-height:14px;text-align:center;writing-mode:horizontal-tb;cursor:pointer;display:none}
+.door:hover .x{display:block}
+
 .sh-grid table{position:absolute;inset:0;width:100%;height:100%;table-layout:fixed;border-collapse:collapse}
 .sh-grid col.rl{width:13px}
 .sh-grid td{position:relative;padding:0;overflow:hidden;box-sizing:border-box;vertical-align:top}
@@ -152,6 +170,30 @@ td:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#0f172a;color:#fff;padding:8px 14px;border-radius:8px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:60;max-width:90vw}
 .toast.show{opacity:.95}
 .hidden{display:none!important}
+.getstarted{background:var(--accent-soft);border:1px solid #bfdbfe;border-radius:8px;padding:10px 12px;margin:10px 0;font-size:13.5px}
+.getstarted ol{margin:6px 0 10px;padding-left:20px;line-height:1.45}
+.getstarted a{color:var(--accent)}
+.stepper{display:flex;align-items:stretch}
+.stepper button{border:1px solid var(--soft);background:#fff;width:32px;font-size:16px;line-height:1}
+.stepper button:first-child{border-radius:6px 0 0 6px;border-right:0}
+.stepper button:last-child{border-radius:0 6px 6px 0;border-left:0}
+.stepper input{border-radius:0!important;text-align:center;-moz-appearance:textfield}
+.stepper input::-webkit-outer-spin-button,.stepper input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.menu-wrap{position:relative}
+.menu{position:absolute;top:calc(100% + 4px);left:0;background:#fff;border:1px solid var(--soft);border-radius:8px;box-shadow:0 8px 24px rgba(15,23,42,.15);padding:4px;z-index:40;min-width:170px;display:flex;flex-direction:column}
+.menu button{border:0;background:none;text-align:left;padding:7px 10px;border-radius:5px;font-size:13.5px}
+.menu button:hover{background:#f1f5f9}
+.menu button.danger{color:#b91c1c}
+.menu hr{border:0;border-top:1px solid var(--faint);margin:4px 0}
+.btn:disabled{opacity:.45;cursor:default}
+.movebar{position:absolute;top:8px;left:50%;transform:translateX(-50%);z-index:20;background:#0f172a;color:#fff;border-radius:8px;padding:7px 8px 7px 14px;font-size:13.5px;display:flex;gap:10px;align-items:center;box-shadow:0 6px 18px rgba(0,0,0,.2)}
+.movebar button{background:#fff;color:#0f172a;border:0;border-radius:5px;padding:4px 10px}
+body.moving .sh-grid td[data-r]{cursor:pointer}
+body.moving .sh-grid td.move-src .desk{outline:2px solid var(--accent);outline-offset:-1px}
+.toast button{margin-left:10px;background:#fff;color:#0f172a;border:0;border-radius:5px;padding:3px 9px;font-weight:600;cursor:pointer}
+.toast.show.has-action{pointer-events:auto}
+.guide ol{padding-left:20px;line-height:1.5;margin:6px 0}
+.guide li{margin:4px 0}
 .implist{max-height:220px;overflow:auto;border:1px solid var(--faint);border-radius:6px;padding:4px 8px;font-size:13px;margin-top:8px}
 .improw{padding:2px 0;border-bottom:1px solid #f1f5f9}
 .improw span{color:var(--muted)}
@@ -177,6 +219,7 @@ body.panel-hidden .stage-copy{display:flex}
     overflow:hidden;page-break-inside:avoid;break-inside:avoid}
   .sheet.portrait{width:min(8in,100vw)!important;height:min(10.45in,100vh)!important}
   .desk.blank .add{display:none}
+  .front-handle,.door .x,.edge-hint,.movebar{display:none!important}
   .pdfdata{display:block;position:absolute;left:0;right:0;bottom:0;color:#fff;font-size:1px;line-height:1.1;
     word-break:break-all;overflow-wrap:anywhere;pointer-events:none;font-family:Arial,Helvetica,sans-serif}
   .pdfdata a{color:#fff;text-decoration:none}
@@ -194,21 +237,26 @@ body.panel-hidden .stage-copy{display:flex}
       Seat Monster
     </h1>
     <p class="tip">Everything stays in this browser on this computer. Nothing is sent anywhere.</p>
-    <button class="btn primary big" id="printBtn2" style="width:100%">Print / Save as PDF</button>
-
-    <div id="sampleNote" class="sample-note hidden">
-      <span>This is a <b>sample roster</b> of fictional students.</span>
-      <span style="display:flex;flex-direction:column;gap:4px"><button class="btn primary" id="importBtn2">Import class list</button><button class="btn" id="clearSample">Clear Roster</button></span>
+    <div id="sampleNote" class="getstarted hidden">
+      <b>Get started in three steps</b>
+      <ol>
+        <li><b>Import your class list.</b> Jupiter seating chart PDFs, Excel, Word and CSV files all work.</li>
+        <li><b>Check the seats.</b> Drag students, or click one and choose Move.</li>
+        <li><b>Print</b> with the blue button at the top.</li>
+      </ol>
+      <button class="btn primary big" id="importBtn2" style="width:100%">Import class list…</button>
+      <p class="tip" style="margin:8px 0 0">The chart on the right is a sample class of made-up students. <a href="#" id="clearSample">Remove the sample students</a> to start with an empty room.</p>
     </div>
 
     <details class="sec" open>
       <summary>Chart heading</summary>
       <div class="field"><label for="f_course">Course name</label><input type="text" id="f_course"></div>
+      <div class="field"><label for="f_titleSuffix">Chart title (after the course name)</label><input type="text" id="f_titleSuffix"></div>
       <div class="row2">
         <div class="field"><label for="f_teacher">Teacher</label><input type="text" id="f_teacher"></div>
         <div class="field"><label for="f_term">Term / year</label><input type="text" id="f_term"></div>
       </div>
-      <div class="field"><label for="f_week">Cycle / week of (leave blank to write by hand)</label><input type="text" id="f_week"></div>
+      <div class="field"><label for="f_week">Week of (optional, or write it in by hand)</label><input type="text" id="f_week"></div>
       <div class="field"><label for="f_banner">Front of room banner</label><input type="text" id="f_banner"></div>
       <p class="tip">You can also click the heading on the chart to edit it.</p>
     </details>
@@ -216,13 +264,18 @@ body.panel-hidden .stage-copy{display:flex}
     <details class="sec" open>
       <summary>Room layout</summary>
       <div class="row2">
-        <div class="field"><label for="f_cols">Columns (3–10)</label><input type="number" id="f_cols" min="3" max="10"></div>
-        <div class="field"><label for="f_rows">Rows (3–10)</label><input type="number" id="f_rows" min="3" max="10"></div>
+        <div class="field"><label for="f_cols">Columns (3–10)</label><div class="stepper"><button type="button" data-d="-1" aria-label="Fewer columns">−</button><input type="number" id="f_cols" min="3" max="10"><button type="button" data-d="1" aria-label="More columns">+</button></div></div>
+        <div class="field"><label for="f_rows">Rows (3–10)</label><div class="stepper"><button type="button" data-d="-1" aria-label="Fewer rows">−</button><input type="number" id="f_rows" min="3" max="10"><button type="button" data-d="1" aria-label="More rows">+</button></div></div>
       </div>
       <div class="field"><span class="lbl">Paper</span>
         <div class="seg" id="orientSeg"><button data-v="landscape">Landscape</button><button data-v="portrait">Portrait</button></div>
       </div>
-      <p class="tip">Row 1 is the front row, nearest the board. Shrinking the room never deletes students: anyone without a desk goes to the Unplaced list below.</p>
+      <div class="field"><span class="lbl">Front of room (board)</span>
+        <div class="seg" id="frontSeg"><button data-v="top">Top</button><button data-v="bottom">Bottom</button><button data-v="left">Left</button><button data-v="right">Right</button></div>
+      </div>
+      <div class="btns"><button class="btn" id="addDoor">Add a door</button></div>
+      <p class="tip">You can also drag the front-of-room banner (use its ✥ handle) and the doors on the chart itself. Hover a door to remove it.</p>
+      <p class="tip">Row 1 is the front row, nearest the board. Shrinking the room never deletes students: anyone who loses a desk goes to "Students without a desk" below.</p>
       <div id="logHint" class="hint hidden"></div>
     </details>
 
@@ -230,11 +283,11 @@ body.panel-hidden .stage-copy{display:flex}
       <summary>Show on cards</summary>
       <label class="check"><input type="checkbox" id="t_group"> Group / pod badge</label>
       <label class="check"><input type="checkbox" id="t_tags"> IEP / 504 / ENL designations</label>
-      <label class="check"><input type="checkbox" id="t_metric"> Reading level / math group</label>
-      <label class="check"><input type="checkbox" id="t_daily"> Daily tracking boxes</label>
+      <label class="check"><input type="checkbox" id="t_metric"> Reading / math level</label>
+      <label class="check"><input type="checkbox" id="t_daily"> Tracking boxes</label>
       <div class="sub-opts" id="dailyOpts">
         <div class="row2">
-          <div class="field"><label for="f_cycleLen">Days in cycle (1–12)</label><input type="number" id="f_cycleLen" min="1" max="12"></div>
+          <div class="field"><label for="f_cycleLen">Days in cycle (1–12)</label><div class="stepper"><button type="button" data-d="-1" aria-label="Fewer days">−</button><input type="number" id="f_cycleLen" min="1" max="12"><button type="button" data-d="1" aria-label="More days">+</button></div></div>
           <div class="field"><label for="f_pattern">This class meets on</label>
             <select id="f_pattern"><option value="all">Every day (D1, D2…)</option><option value="week">Weekdays (M, T, W, Th, F)</option><option value="odd">Odd days</option><option value="even">Even days</option><option value="custom">Custom labels</option></select>
           </div>
@@ -247,21 +300,22 @@ body.panel-hidden .stage-copy{display:flex}
           <div class="field"><label for="f_pb">Bottom half</label><input type="text" id="f_pb" placeholder="Workshop"></div>
         </div>
       </div>
-      <label class="check"><input type="checkbox" id="t_log"> Assignment log block</label>
-      <p class="tip">To place the log, click any desk and set it to <b>LOG</b>. Neighboring LOG desks merge into one block when they form a rectangle.</p>
+      <label class="check"><input type="checkbox" id="t_log"> Assignment log</label>
+      <p class="tip">To place the log, click an empty desk and choose <b>Assignment log</b>. Log desks next to each other merge into one block when they form a rectangle.</p>
     </details>
 
     <details class="sec" open>
       <summary>Students</summary>
       <div class="btns">
         <button class="btn primary" id="importBtn">Import class list…</button>
-        <button class="btn" id="pasteBtn">Paste roster…</button>
-        <button class="btn" id="addStudentBtn">Add student</button>
-        <button class="btn danger" id="clearRoster">Clear roster</button>
+        <button class="btn" id="pasteBtn">Type or paste names…</button>
+        <button class="btn" id="addStudentBtn">Add a student</button>
+        <button class="btn" id="arrangeBtn">Auto-arrange…</button>
+        <button class="btn danger" id="clearRoster">Remove all students</button>
       </div>
       <input type="file" id="importIn" class="hidden" accept=".pdf,.xlsx,.xlsm,.docx,.csv,.tsv,.txt,.xls,.doc,application/pdf,text/csv,text/plain">
       <p class="tip">Import reads Jupiter (and similar) seating chart PDFs, Excel, Word, CSV or text files. You can also drag a file onto the page. The file is read on this computer and never uploaded.</p>
-      <div class="lbl" style="margin:8px 0 4px">Unplaced students (drag onto a desk, or drag a desk here)</div>
+      <div class="lbl" style="margin:8px 0 4px">Students without a desk (drag one onto a desk, or drag a student here)</div>
       <div class="drawer" id="drawer"></div>
     </details>
 
@@ -272,11 +326,10 @@ body.panel-hidden .stage-copy{display:flex}
         <button class="btn" id="saveBackup">Download backup file (this class)</button>
         <button class="btn" id="saveAll">Download backup file (all classes)</button>
         <button class="btn" id="loadBackup">Open backup file…</button>
-        <button class="btn" id="loadPdf">Start from a printed PDF…</button>
       </div>
       <input type="file" id="fileIn" accept=".json,application/json" class="hidden">
-      <input type="file" id="pdfIn" accept=".pdf,application/pdf" class="hidden">
-      <p class="tip">Lost your chart? <b>Start from a printed PDF</b> rebuilds it from any PDF saved with Print / Save as PDF (from this version on). It brings back exactly what is printed on the chart, with full names. Unplaced students are not printed, so they are not included.</p>
+      <p class="tip">Lost your chart? Use <b>Import class list</b> and pick a PDF you printed from Seat Monster: the chart comes back as it was printed.</p>
+      <p class="tip">Clearing your browser's history or site data also erases saved classes, so download a backup file now and then.</p>
     </details>
     <div class="copyright"><b>SEAT MONSTER</b><span>a Textual Healing product</span><span>© J Lederer 2026</span></div>
   </aside>
@@ -289,26 +342,40 @@ body.panel-hidden .stage-copy{display:flex}
       </button>
       <label class="lbl" for="classSel">Class</label>
       <select id="classSel"></select>
-      <button class="btn" id="renameClass">Rename</button>
-      <button class="btn" id="dupClass">Duplicate</button>
-      <button class="btn danger" id="delClass">Delete</button>
+      <div class="menu-wrap">
+        <button class="btn" id="classMenuBtn" aria-haspopup="true" aria-expanded="false" title="Class options">⋯</button>
+        <div class="menu hidden" id="classMenu" role="menu">
+          <button data-a="new" role="menuitem">New class…</button>
+          <button data-a="rename" role="menuitem">Rename…</button>
+          <button data-a="dup" role="menuitem">Duplicate</button>
+          <hr>
+          <button data-a="del" role="menuitem" class="danger">Delete class…</button>
+        </div>
+      </div>
+      <button class="btn" id="undoBtn" disabled title="Undo (Ctrl+Z / Cmd+Z)">↶ Undo</button>
       <span class="spacer"></span>
-      <span class="saved" id="savedBadge">Not saved yet</span>
+      <span class="saved hidden" id="savedBadge"></span>
+      <button class="btn" id="helpBtn" title="Quick guide" aria-label="Quick guide">?</button>
       <button class="btn primary" id="printBtn">Print / Save as PDF</button>
     </div>
     <div class="stage" id="stage" style="position:relative">
+      <div class="movebar hidden" id="moveBar" role="status"><span id="moveText"></span><button id="moveCancel">Cancel</button></div>
       <div class="stage-copy screen-only"><b>SEAT MONSTER</b><span>a Textual Healing product</span><span>© J Lederer 2026</span></div>
       <div class="holder" id="holder">
         <div class="sheet" id="sheet">
           <div class="sh-head">
             <div>
-              <div class="sh-title"><span contenteditable="true" spellcheck="false" data-f="course"></span> — Daily Gradebook Seating Chart</div>
+              <div class="sh-title"><span contenteditable="true" spellcheck="false" data-f="course"></span> — <span contenteditable="true" spellcheck="false" data-f="titleSuffix"></span></div>
               <div class="sh-sub"><span contenteditable="true" spellcheck="false" data-f="teacher"></span>, <span contenteditable="true" spellcheck="false" data-f="term"></span> | Cycle/Week of: <span contenteditable="true" spellcheck="false" data-f="weekOf"></span></div>
             </div>
             <div class="sh-legend" id="legend"></div>
           </div>
-          <div class="sh-grid" id="grid"></div>
-          <div class="sh-banner" contenteditable="true" spellcheck="false" data-f="banner"></div>
+          <div class="sh-room front-bottom" id="room">
+            <div class="sh-grid" id="grid"></div>
+            <div class="sh-banner" id="banner" contenteditable="true" spellcheck="false" data-f="banner"></div>
+            <span class="front-handle screen-only" id="frontHandle" title="Drag to move the front of the room to another side" aria-hidden="true">✥ move</span>
+            <div class="edge-hint" id="edgeHint"></div>
+          </div>
           <div class="pdfdata" id="pdfData" aria-hidden="true"><a id="pdfLink" href="#">.</a> <span id="pdfText"></span></div>
         </div>
       </div>
@@ -321,7 +388,7 @@ body.panel-hidden .stage-copy{display:flex}
   <div class="dlg">
     <h2 id="edTitle">Edit desk</h2>
     <div class="field" id="edStateWrap"><span class="lbl">This desk is</span>
-      <div class="seg" id="edState"><button data-v="student">Student</button><button data-v="blank">Empty</button><button data-v="log">LOG</button></div>
+      <div class="seg" id="edState"><button data-v="student">Student</button><button data-v="blank">Empty</button><button data-v="log">Assignment log</button></div>
     </div>
     <div id="edStudentFields">
       <div class="row2">
@@ -330,7 +397,7 @@ body.panel-hidden .stage-copy{display:flex}
       </div>
       <div class="row2">
         <div class="field"><label for="ed_group">Group / pod</label><input type="text" id="ed_group" placeholder="Grp 1" autocomplete="off"></div>
-        <div class="field"><label for="ed_metric">Reading / math</label><input type="text" id="ed_metric" placeholder="Rdg: 78" autocomplete="off"></div>
+        <div class="field"><label for="ed_metric">Reading / math level</label><input type="text" id="ed_metric" placeholder="Rdg: 78" autocomplete="off"></div>
       </div>
       <div class="field"><span class="lbl">Designations</span>
         <div class="chips">
@@ -344,7 +411,8 @@ body.panel-hidden .stage-copy{display:flex}
     <div class="err" id="edErr"></div>
     <div class="foot">
       <div class="btns" style="margin:0">
-        <button class="btn" id="edUnplace">Move to Unplaced</button>
+        <button class="btn" id="edMove">Move…</button>
+        <button class="btn" id="edUnplace">Take off desk</button>
         <button class="btn" id="edPlace">Seat in first empty desk</button>
         <button class="btn danger" id="edDelete">Delete student</button>
       </div>
@@ -359,12 +427,12 @@ body.panel-hidden .stage-copy{display:flex}
 <!-- Paste roster -->
 <div class="modal" id="pasteModal" role="dialog" aria-modal="true" aria-labelledby="pTitle">
   <div class="dlg">
-    <h2 id="pTitle">Paste a roster</h2>
+    <h2 id="pTitle">Type or paste names</h2>
     <p class="tip">One student per line. Just names works. You can also add details separated by commas, or paste straight from a spreadsheet:<br>
       <code>Maya Lin, Grp 1, IEP ENL, Rdg: 78</code><br>
       Write names as First Last. If your list is Last, First, paste it from a spreadsheet or put the name in quotes: <code>"Lin, Maya"</code>.</p>
     <textarea id="pasteText" rows="9" placeholder="Maya Lin&#10;Carlos Ruiz, Grp 2, 504&#10;Jordan Bell, Pod A, , Rdg: 64"></textarea>
-    <label class="check"><input type="checkbox" id="pReplace"> Replace the current roster</label>
+    <label class="check"><input type="checkbox" id="pReplace"> Replace the current students</label>
     <label class="check"><input type="checkbox" id="pSeat" checked> Seat them in empty desks (front row first)</label>
     <div class="err" id="pErr"></div>
     <div class="foot"><span></span>
@@ -379,6 +447,7 @@ body.panel-hidden .stage-copy{display:flex}
     <h2 id="impTitle">Import class list</h2>
     <p id="impSummary" style="margin:4px 0"></p>
     <p class="tip" id="impTags"></p>
+    <p class="tip">This file is read on this computer only. Nothing is uploaded.</p>
     <div id="impClasses" class="hidden"></div>
     <div id="impSeatOpts">
       <div class="field"><span class="lbl">Seating</span>
@@ -394,6 +463,49 @@ body.panel-hidden .stage-copy{display:flex}
     <div class="foot"><span></span>
       <div class="btns" style="margin:0"><button class="btn" id="impCancel">Cancel</button><button class="btn primary" id="impGo">Import</button></div>
     </div>
+  </div>
+</div>
+
+<!-- Small in-app dialog (replaces browser pop-ups) -->
+<div class="modal" id="askModal" role="alertdialog" aria-modal="true" aria-labelledby="askTitle" style="z-index:55">
+  <div class="dlg" style="width:min(400px,100%)">
+    <h2 id="askTitle"></h2>
+    <p id="askMsg" style="white-space:pre-line;margin:4px 0 8px"></p>
+    <div class="field hidden" id="askFieldWrap"><input type="text" id="askInput" autocomplete="off"></div>
+    <div class="foot"><span></span><div class="btns" style="margin:0"><button class="btn" id="askCancel">Cancel</button><button class="btn primary" id="askOk">OK</button></div></div>
+  </div>
+</div>
+
+<!-- Auto-arrange -->
+<div class="modal" id="arrangeModal" role="dialog" aria-modal="true" aria-labelledby="arTitle">
+  <div class="dlg">
+    <h2 id="arTitle">Auto-arrange students</h2>
+    <p class="tip">Fills desks starting with Row 1 (nearest the board), left to right. Assignment log desks are skipped. You can undo this.</p>
+    <div class="btns" style="flex-direction:column;align-items:stretch">
+      <button class="btn" data-sort="az">A to Z by last name</button>
+      <button class="btn" data-sort="first">A to Z by first name</button>
+      <button class="btn" data-sort="group">By group, then last name</button>
+      <button class="btn" data-sort="front">IEP / 504 / ENL students first (front rows)</button>
+      <button class="btn" data-sort="random">Mix it up (random)</button>
+    </div>
+    <div class="foot"><span></span><button class="btn" id="arCancel">Cancel</button></div>
+  </div>
+</div>
+
+<!-- Quick guide -->
+<div class="modal" id="guideModal" role="dialog" aria-modal="true" aria-labelledby="gTitle">
+  <div class="dlg guide">
+    <h2 id="gTitle">Quick guide</h2>
+    <ol>
+      <li><b>Import class list</b> (left panel): pick a Jupiter seating chart PDF, Excel, Word or CSV file, or drag it onto the page. Several classes in one PDF become separate classes.</li>
+      <li><b>Arrange seats:</b> drag a student onto another desk to swap, or click a student and choose <b>Move…</b>. <b>Auto-arrange</b> fills the room for you.</li>
+      <li><b>Edit a student:</b> click their desk to change names, group, IEP / 504 / ENL tags or reading / math level.</li>
+      <li><b>Room:</b> set rows, columns, where the board is, and doors under <b>Room layout</b>. You can also drag the board banner and doors on the chart.</li>
+      <li><b>Print</b> with the blue button. The chart always fits on one page.</li>
+      <li><b>Made a mistake?</b> Click <b>↶ Undo</b> or press Ctrl+Z (Cmd+Z on a Mac).</li>
+    </ol>
+    <p class="tip">Everything is saved locally in this browser. Download a backup file (left panel, Backup files) to move to another computer.</p>
+    <div class="foot"><span></span><button class="btn primary" id="guideClose">Got it</button></div>
   </div>
 </div>
 
@@ -470,8 +582,8 @@ function emptyGrid(rows, cols){ return Array.from({length:rows}, () => Array.fro
 function defaultClass(name){
   return {
     id: uid(), name: name || 'New Class', sample: false,
-    course: 'Course Name', teacher: 'Teacher Name', term: 'Term/Year', weekOf: '',
-    banner: 'FRONT OF ROOM / SMART BOARD',
+    course: 'Course Name', titleSuffix: 'Daily Gradebook Seating Chart', teacher: 'Teacher Name', term: 'Term/Year', weekOf: '',
+    banner: 'FRONT OF ROOM / SMART BOARD', front: 'bottom', doors: [],
     cols: 6, rows: 7, orientation: 'landscape',
     show: { group:true, tags:true, metric:true, daily:true, log:true },
     cycleLen: 5, dayPattern: 'all', customDays: '', double: false, periodA: 'Mini-Lesson', periodB: 'Workshop',
@@ -515,7 +627,7 @@ function normalizeClass(raw){
   const c = defaultClass(str(raw.name, 60) || 'Imported Class');
   c.id = str(raw.id, 40) || uid();
   c.sample = !!raw.sample;
-  for (const k of ['course','teacher','term','weekOf','banner','periodA','periodB']) if (raw[k] != null) c[k] = str(raw[k]);
+  for (const k of ['course','titleSuffix','teacher','term','weekOf','banner','periodA','periodB']) if (raw[k] != null) c[k] = str(raw[k]);
   c.cols = clampDim(raw.cols); c.rows = clampDim(raw.rows);
   c.orientation = raw.orientation === 'portrait' ? 'portrait' : 'landscape';
   if (raw.show && typeof raw.show === 'object') for (const k in c.show) if (k in raw.show) c.show[k] = !!raw.show[k];
@@ -525,6 +637,9 @@ function normalizeClass(raw){
   c.dayPattern = ['all','week','odd','even','custom'].includes(raw.dayPattern) ? raw.dayPattern : 'all';
   c.customDays = str(raw.customDays, 200);
   c.double = !!raw.double;
+  c.front = ['top','bottom','left','right'].includes(raw.front) ? raw.front : 'bottom';
+  c.doors = Array.isArray(raw.doors) ? raw.doors.filter(d => d && ['top','bottom','left','right'].includes(d.side)).slice(0, 8)
+    .map(d => ({ side: d.side, pos: Math.max(0.03, Math.min(0.97, Number(d.pos) || 0.5)) })) : [];
   c.grid = emptyGrid(c.rows, c.cols);
   const g = Array.isArray(raw.grid) ? raw.grid : [];
   for (let r = 0; r < c.rows; r++) for (let col = 0; col < c.cols; col++){
@@ -562,13 +677,31 @@ const cur = () => state.classes[state.currentId];
 
 /* ============================ Saving ============================ */
 let saveTimer = null;
+let undoStack = [], lastSnap = null;
+function snapshot(){
+  const now = JSON.stringify(state);
+  if (lastSnap != null && now !== lastSnap){ undoStack.push(lastSnap); if (undoStack.length > 60) undoStack.shift(); }
+  lastSnap = now;
+  const ub = document.getElementById('undoBtn'); if (ub) ub.disabled = !undoStack.length;
+}
+function setBadge(ok){
+  const b = $('#savedBadge'); b.classList.remove('hidden');
+  const t = new Date().toLocaleTimeString([], {hour:'numeric', minute:'2-digit'});
+  b.textContent = ok ? 'Saved locally ' + t : 'Could not save locally. Download a backup file instead.';
+}
 function save(){
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(() => {
-    const ok = StorageAdapter.save(state);
-    const t = new Date().toLocaleTimeString([], {hour:'numeric', minute:'2-digit'});
-    $('#savedBadge').textContent = ok ? 'Saved locally ' + t : 'Could not save locally. Download a backup file instead.';
-  }, 250);
+  saveTimer = setTimeout(() => { snapshot(); setBadge(StorageAdapter.save(state)); }, 250);
+}
+function undo(){
+  clearTimeout(saveTimer); snapshot();
+  if (!undoStack.length){ toast('Nothing to undo.'); return; }
+  lastSnap = undoStack.pop();
+  state = JSON.parse(lastSnap);
+  if (!state.classes[state.currentId]) state.currentId = state.order[0];
+  setBadge(StorageAdapter.save(state));
+  $('#undoBtn').disabled = !undoStack.length;
+  endMove(); renderAll(); toast('Undone.');
 }
 function commit(){ save(); renderSheet(); renderSidebar(); }
 
@@ -577,7 +710,33 @@ const $ = s => document.querySelector(s);
 const $$ = s => Array.from(document.querySelectorAll(s));
 function el(tag, cls, text){ const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 let toastTimer;
-function toast(msg){ const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2800); }
+function toast(msg, withUndo){
+  const t = $('#toast'); t.textContent = msg;
+  t.classList.toggle('has-action', !!withUndo);
+  if (withUndo){ const b = el('button', null, 'Undo'); b.addEventListener('click', () => { t.classList.remove('show'); undo(); }); t.appendChild(b); }
+  t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), withUndo ? 6000 : 2800);
+}
+/* In-app dialog. ask({title, message, input, ok, danger, info}) -> Promise of true/false, or the typed text (null if cancelled). */
+function ask(o){
+  return new Promise(resolve => {
+    const m = $('#askModal'), inp = $('#askInput'), okB = $('#askOk'), cancelB = $('#askCancel');
+    $('#askTitle').textContent = o.title || ''; $('#askMsg').textContent = o.message || '';
+    $('#askMsg').classList.toggle('hidden', !o.message);
+    const isInput = o.input != null;
+    $('#askFieldWrap').classList.toggle('hidden', !isInput); inp.value = isInput ? o.input : '';
+    okB.textContent = o.ok || 'OK'; okB.className = 'btn ' + (o.danger ? 'primary danger-fill' : 'primary');
+    if (o.danger) okB.style.background = '#b91c1c', okB.style.borderColor = '#b91c1c'; else okB.style.background = okB.style.borderColor = '';
+    cancelB.classList.toggle('hidden', !!o.info);
+    const done = v => { m.classList.remove('open'); okB.onclick = cancelB.onclick = null; m.onkeydown = null; resolve(v); };
+    okB.onclick = () => done(isInput ? inp.value : true);
+    cancelB.onclick = () => done(isInput ? null : false);
+    m.onkeydown = e => { if (e.key === 'Escape'){ e.stopPropagation(); done(isInput ? null : false); } if (e.key === 'Enter' && isInput){ e.preventDefault(); okB.click(); } };
+    m.classList.add('open');
+    setTimeout(() => (isInput ? inp : okB).focus(), 30);
+    if (isInput) setTimeout(() => inp.select(), 40);
+  });
+}
+const tell = (title, message) => ask({ title, message, info:true });
 function allStudents(c){
   const out = [];
   c.grid.forEach(row => row.forEach(cell => { if (cell.type === 'student') out.push(cell.s); }));
@@ -701,8 +860,9 @@ function renderSheet(){
   const anchor = {}, skip = {}, mini = {};
   for (const g of regions){
     if (g.rect){
-      anchor[g.rmax + ',' + g.cmin] = g;   // top-left as displayed (highest row number)
-      for (let r = g.rmin; r <= g.rmax; r++) for (let col = g.cmin; col <= g.cmax; col++) if (!(r === g.rmax && col === g.cmin)) skip[r + ',' + col] = true;
+      const ar = c.front === 'top' ? g.rmin : g.rmax;   // top-left as displayed
+      anchor[ar + ',' + g.cmin] = g;
+      for (let r = g.rmin; r <= g.rmax; r++) for (let col = g.cmin; col <= g.cmax; col++) if (!(r === ar && col === g.cmin)) skip[r + ',' + col] = true;
     } else {
       for (let r = g.rmin; r <= g.rmax; r++) for (let col = g.cmin; col <= g.cmax; col++) mini[r + ',' + col] = true;
     }
@@ -710,7 +870,7 @@ function renderSheet(){
   const hint = $('#logHint');
   const bad = regions.filter(g => !g.rect).length;
   hint.classList.toggle('hidden', !bad);
-  hint.textContent = bad ? 'Tip: the LOG desks don’t form a rectangle yet, so they can’t merge into one block. Make the LOG desks a full rectangle (for example 2×2 or 1×5).' : '';
+  hint.textContent = bad ? 'Tip: the assignment log desks don’t form a rectangle yet, so they can’t merge into one block. Make them a full rectangle (for example 2×2 or 1×5).' : '';
 
   const table = el('table');
   const cg = el('colgroup');
@@ -718,7 +878,8 @@ function renderSheet(){
   for (let i = 0; i < c.cols; i++){ const co = el('col'); co.style.width = 'calc((100% - 13px) / ' + c.cols + ')'; cg.appendChild(co); }
   table.appendChild(cg);
   const tb = el('tbody');
-  for (let r = c.rows - 1; r >= 0; r--){
+  const order = Array.from({ length: c.rows }, (_, i) => c.front === 'top' ? i : c.rows - 1 - i);   // Row 1 sits nearest the board
+  for (const r of order){
     const tr = el('tr');
     tr.style.height = 'calc(100% / ' + c.rows + ')';
     tr.appendChild(el('td', 'rlab', 'Row ' + (r + 1)));
@@ -738,7 +899,7 @@ function renderSheet(){
           td.rowSpan = h; td.colSpan = w;
           td.appendChild(buildLog(c, h, w));
         } else {
-          td.appendChild(el('div', 'logmini', 'LOG'));
+          td.appendChild(el('div', 'logmini', 'Log'));
         }
         td.setAttribute('aria-label', 'Assignment log desk');
       } else {
@@ -755,6 +916,7 @@ function renderSheet(){
 
   // printed page orientation
   $('#pageStyle').textContent = '@page { size: letter ' + c.orientation + '; margin: 0.25in; }';
+  renderRoom(c);
   updatePdfData();
   fitSheet();
 }
@@ -771,11 +933,12 @@ function fitSheet(){
 function renderSidebar(){
   const c = cur();
   const setVal = (id, v) => { const n = $(id); if (document.activeElement !== n) n.value = v; };
-  setVal('#f_course', c.course); setVal('#f_teacher', c.teacher); setVal('#f_term', c.term);
+  setVal('#f_course', c.course); setVal('#f_titleSuffix', c.titleSuffix); setVal('#f_teacher', c.teacher); setVal('#f_term', c.term);
   setVal('#f_week', c.weekOf); setVal('#f_banner', c.banner);
   setVal('#f_cols', c.cols); setVal('#f_rows', c.rows);
   setVal('#f_pa', c.periodA); setVal('#f_pb', c.periodB);
   $$('#orientSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === c.orientation));
+  $$('#frontSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === c.front));
   setVal('#f_cycleLen', c.cycleLen); setVal('#f_customDays', c.customDays);
   $('#f_pattern').value = c.dayPattern;
   $('#f_cycleLen').closest('.field').classList.toggle('hidden', c.dayPattern === 'custom' || c.dayPattern === 'week');
@@ -816,7 +979,7 @@ function setDims(cols, rows){
     else if (cell.type === 'student'){ c.unplaced.push(cell.s); moved++; }
   }
   c.grid = ng; c.cols = cols; c.rows = rows;
-  if (moved) toast(moved + (moved === 1 ? ' student was' : ' students were') + ' moved to Unplaced.');
+  if (moved) toast(moved + (moved === 1 ? ' student was' : ' students were') + ' moved to "Students without a desk".', true);
   commit();
 }
 
@@ -896,7 +1059,7 @@ function openEditor(target){
     $('#edTitle').textContent = 'Row ' + (target.r + 1) + ', seat ' + (target.c + 1);
   } else if (target.kind === 'drawer'){
     s = c.unplaced.find(x => x.id === target.id);
-    $('#edTitle').textContent = 'Unplaced student';
+    $('#edTitle').textContent = 'Student without a desk';
   } else {
     $('#edTitle').textContent = 'Add a student';
   }
@@ -909,11 +1072,12 @@ function openEditor(target){
   $('#edErr').textContent = '';
   $('#edStateWrap').classList.toggle('hidden', target.kind !== 'seat');
   $('#edUnplace').classList.toggle('hidden', !(target.kind === 'seat' && s));
+  $('#edMove').classList.toggle('hidden', !s);
   $('#edPlace').classList.toggle('hidden', target.kind !== 'drawer');
   $('#edDelete').classList.toggle('hidden', !s);
   syncEdState();
   $('#editModal').classList.add('open');
-  setTimeout(() => (ed.state === 'student' ? $('#ed_first') : $('#edState button.on') || $('#edSave')).focus(), 30);
+  setTimeout(() => { if (ed) (ed.state === 'student' ? $('#ed_first') : $('#edState button.on') || $('#edSave')).focus(); }, 30);
 }
 function syncEdState(){
   $$('#edState button').forEach(b => b.classList.toggle('on', b.dataset.v === ed.state));
@@ -940,7 +1104,7 @@ $('#edSave').addEventListener('click', () => {
       }
       c.grid[ed.r][ed.c] = { type:'student', s };
     } else {
-      if (cell.type === 'student'){ c.unplaced.push(cell.s); toast(fullName(cell.s) + ' moved to Unplaced.'); }
+      if (cell.type === 'student'){ c.unplaced.push(cell.s); toast(fullName(cell.s) + ' moved to "Students without a desk".'); }
       c.grid[ed.r][ed.c] = ed.state === 'log' ? { type:'log' } : blankCell();
       if (ed.state === 'log' && !c.show.log){ c.show.log = true; }
     }
@@ -953,7 +1117,7 @@ $('#edSave').addEventListener('click', () => {
     const s = readStudentForm(null);
     if (!s.first && !s.last){ $('#edErr').textContent = 'Type at least a first or last name.'; return; }
     const seat = firstEmptySeat(c);
-    if (seat) c.grid[seat[0]][seat[1]] = { type:'student', s }; else { c.unplaced.push(s); toast('No empty desks, so they went to Unplaced.'); }
+    if (seat) c.grid[seat[0]][seat[1]] = { type:'student', s }; else { c.unplaced.push(s); toast('No empty desks, so they went to "Students without a desk".'); }
   }
   closeEditor(); commit();
 });
@@ -970,15 +1134,16 @@ $('#edPlace').addEventListener('click', () => {
   c.grid[seat[0]][seat[1]] = { type:'student', s };
   closeEditor(); commit();
 });
-$('#edDelete').addEventListener('click', () => {
+$('#edDelete').addEventListener('click', async () => {
   const c = cur();
   const name = ed.kind === 'seat' ? fullName(c.grid[ed.r][ed.c].s) : fullName(c.unplaced.find(x => x.id === ed.id));
-  if (!confirm('Delete ' + name + ' from this class? This cannot be undone.')) return;
+  if (!(await ask({ title:'Delete ' + name + '?', message:'They will be removed from this class. You can undo this right after.', ok:'Delete', danger:true }))) return;
   if (ed.kind === 'seat') c.grid[ed.r][ed.c] = blankCell();
   else c.unplaced = c.unplaced.filter(x => x.id !== ed.id);
-  closeEditor(); commit();
+  closeEditor(); commit(); toast(name + ' deleted.', true);
 });
 $('#editModal').addEventListener('keydown', e => {
+  if ($('#askModal').classList.contains('open')) return;
   if (e.key === 'Escape') closeEditor();
   if (e.key === 'Enter' && e.target.tagName === 'INPUT') $('#edSave').click();
 });
@@ -1054,26 +1219,27 @@ $('#pGo').addEventListener('click', () => {
   }
   c.sample = false;
   $('#pasteModal').classList.remove('open');
-  toast('Added ' + list.length + ' students' + (list.length - seated ? ' (' + (list.length - seated) + ' in Unplaced)' : '') + '.');
+  toast('Added ' + list.length + ' students' + (list.length - seated ? ' (' + (list.length - seated) + ' without a desk)' : '') + '.', true);
   commit();
 });
 function clearRosterOf(c){
   c.grid.forEach(row => row.forEach((cell, i) => { if (cell.type === 'student') row[i] = blankCell(); }));
   c.unplaced = []; c.sample = false;
 }
-function clearRoster(){
+async function clearRoster(){
   const c = cur(); const n = allStudents(c).length;
-  if (n && !confirm('Remove all ' + n + ' students from "' + c.name + '"? Desks and the log stay where they are.')) return;
-  clearRosterOf(c); commit();
+  if (!n){ toast('There are no students to remove.'); return; }
+  if (!(await ask({ title:'Remove all ' + n + ' students?', message:'This empties "' + c.name + '". Desks, doors and the assignment log stay where they are. You can undo this right after.', ok:'Remove all', danger:true }))) return;
+  clearRosterOf(c); commit(); toast('All students removed.', true);
 }
 $('#clearRoster').addEventListener('click', clearRoster);
-$('#clearSample').addEventListener('click', () => { clearRosterOf(cur()); commit(); toast('Sample students cleared.'); });
+$('#clearSample').addEventListener('click', e => { e.preventDefault(); clearRosterOf(cur()); commit(); toast('Sample students removed.', true); });
 
 /* ============================ Sidebar inputs ============================ */
 function bindText(id, field){
   $(id).addEventListener('input', e => { cur()[field] = str(e.target.value); save(); renderSheet(); if (field === 'name') renderSidebar(); });
 }
-bindText('#f_course','course'); bindText('#f_teacher','teacher'); bindText('#f_term','term');
+bindText('#f_course','course'); bindText('#f_titleSuffix','titleSuffix'); bindText('#f_teacher','teacher'); bindText('#f_term','term');
 bindText('#f_week','weekOf'); bindText('#f_banner','banner'); bindText('#f_pa','periodA'); bindText('#f_pb','periodB');
 $('#f_cols').addEventListener('change', e => setDims(e.target.value, cur().rows));
 $('#f_rows').addEventListener('change', e => setDims(cur().cols, e.target.value));
@@ -1098,35 +1264,46 @@ $$('#sheet [data-f]').forEach(n => {
 
 /* ============================ Classes ============================ */
 function addClass(c){ state.classes[c.id] = c; state.order.push(c.id); state.currentId = c.id; }
-$('#classSel').addEventListener('change', e => {
-  if (e.target.value === '__new'){
-    const name = prompt('Name for the new class (for example "Period 3/4"):', 'Period ' + (state.order.length + 1));
-    if (name && name.trim()){
-      const c = defaultClass(name.trim());
-      const prev = cur(); c.course = prev.course; c.teacher = prev.teacher; c.term = prev.term;
-      addClass(c); toast('Created ' + c.name + '. Paste a roster to fill it.');
-    }
-    renderAll(); save(); return;
+async function newClass(){
+  const name = await ask({ title:'New class', message:'Give it a name, for example "Period 3/4".', input:'Period ' + (state.order.length + 1), ok:'Create' });
+  if (name && name.trim()){
+    const c = defaultClass(name.trim().slice(0, 60));
+    const prev = cur(); if (!prev.sample){ c.course = prev.course; c.teacher = prev.teacher; c.term = prev.term; }
+    addClass(c); toast('Created ' + c.name + '. Import a class list to fill it.');
   }
-  state.currentId = e.target.value; save(); renderAll();
-});
-$('#renameClass').addEventListener('click', () => {
-  const c = cur(); const name = prompt('Rename this class:', c.name);
+  renderAll(); save();
+}
+async function renameClass(){
+  const c = cur(); const name = await ask({ title:'Rename class', input:c.name, ok:'Rename' });
   if (name && name.trim()){ c.name = name.trim().slice(0, 60); commit(); }
-});
-$('#dupClass').addEventListener('click', () => {
+}
+function dupClass(){
   const copy = normalizeClass(JSON.parse(JSON.stringify(cur())));
   copy.id = uid(); copy.name = cur().name + ' (copy)';
   allStudents(copy).forEach(s => s.id = uid());
-  addClass(copy); commit(); toast('Duplicated. You are now editing the copy.');
-});
-$('#delClass').addEventListener('click', () => {
+  addClass(copy); commit(); toast('Duplicated. You are now editing the copy.', true);
+}
+async function delClass(){
   const c = cur();
-  if (!confirm('Delete the class "' + c.name + '" and all its students? Tip: download a backup file first.')) return;
+  if (!(await ask({ title:'Delete "' + c.name + '"?', message:'The class and all ' + allStudents(c).length + ' of its students will be deleted. You can undo this right after.', ok:'Delete class', danger:true }))) return;
   delete state.classes[c.id]; state.order = state.order.filter(id => id !== c.id);
   if (!state.order.length){ const n = defaultClass('Period 1'); addClass(n); }
-  state.currentId = state.order[0]; commit();
+  state.currentId = state.order[0]; commit(); toast('"' + c.name + '" deleted.', true);
+}
+$('#classSel').addEventListener('change', e => {
+  if (e.target.value === '__new'){ newClass(); return; }
+  state.currentId = e.target.value; save(); renderAll();
 });
+$('#classMenuBtn').addEventListener('click', e => {
+  e.stopPropagation(); const m = $('#classMenu'); const open = m.classList.toggle('hidden') === false;
+  $('#classMenuBtn').setAttribute('aria-expanded', open);
+});
+$('#classMenu').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  $('#classMenu').classList.add('hidden');
+  ({ new:newClass, rename:renameClass, dup:dupClass, del:delClass })[b.dataset.a]();
+});
+document.addEventListener('click', e => { if (!e.target.closest('.menu-wrap')) $('#classMenu').classList.add('hidden'); });
 
 /* ============================ Backup ============================ */
 function download(filename, text){
@@ -1144,16 +1321,16 @@ $('#fileIn').addEventListener('change', e => {
   const f = e.target.files[0]; e.target.value = '';
   if (!f) return;
   const rd = new FileReader();
-  rd.onload = () => {
+  rd.onload = async () => {
     let list;
     try { list = StorageAdapter.importJSON(String(rd.result)); }
-    catch(err){ alert('Could not load that file. ' + (err && err.message ? err.message : '')); return; }
-    const names = list.map(c => '• ' + c.name + ' (' + allStudents(c).length + ' students)' + (state.classes[c.id] ? ' — will REPLACE your current copy' : '')).join('\n');
-    if (!confirm('Open ' + list.length + ' class(es) from this backup file?\n\n' + names)) return;
+    catch(err){ tell('Could not open that file', err && err.message ? err.message : ''); return; }
+    const names = list.map(c => '• ' + c.name + ' (' + allStudents(c).length + ' students)' + (state.classes[c.id] ? ' — replaces your current copy' : '')).join('\n');
+    if (!(await ask({ title:'Open ' + list.length + (list.length === 1 ? ' class' : ' classes') + ' from this backup?', message:names, ok:'Open' }))) return;
     for (const c of list){
       if (state.classes[c.id]) state.classes[c.id] = c; else state.order.push(c.id), state.classes[c.id] = c;
     }
-    state.currentId = list[0].id; commit(); toast('Backup opened. Your classes are back.');
+    state.currentId = list[0].id; commit(); toast('Backup opened. Your classes are back.', true);
   };
   rd.readAsText(f);
 });
@@ -1186,8 +1363,8 @@ function b64urlDecode(b64){
 function printableClass(c){
   const sh = c.show;
   return {
-    v:1, name:c.name, course:c.course, teacher:c.teacher, term:c.term, weekOf:c.weekOf, banner:c.banner,
-    cols:c.cols, rows:c.rows, orientation:c.orientation, show:Object.assign({}, sh),
+    v:1, name:c.name, course:c.course, titleSuffix:c.titleSuffix, teacher:c.teacher, term:c.term, weekOf:c.weekOf, banner:c.banner,
+    cols:c.cols, rows:c.rows, orientation:c.orientation, show:Object.assign({}, sh), front:c.front, doors:c.doors,
     cycleLen:c.cycleLen, dayPattern:c.dayPattern, customDays:c.customDays, double:c.double, periodA:c.periodA, periodB:c.periodB,
     grid: c.grid.map(row => row.map(cell => {
       if (cell.type === 'log') return { type:'log' };
@@ -1377,22 +1554,6 @@ async function restoreFromPdf(file){
   if (!found) throw new Error('No Seat Monster chart data was found in this PDF. Only PDFs printed from Seat Monster (this version or newer) can be used.');
   return found;
 }
-
-$('#loadPdf').addEventListener('click', () => $('#pdfIn').click());
-$('#pdfIn').addEventListener('change', async e => {
-  const f = e.target.files[0]; e.target.value = '';
-  if (!f) return;
-  let data;
-  try { data = await restoreFromPdf(f); }
-  catch(err){ alert('Could not use that PDF. ' + (err && err.message ? err.message : '')); return; }
-  let c;
-  try { c = normalizeClass(data); } catch(err){ alert('The chart data in this PDF is damaged.'); return; }
-  c.id = uid();
-  const n = allStudents(c).length;
-  if (!confirm('Found "' + c.name + '" with ' + n + ' students in this PDF.\n\nAdd it as a new class called "' + c.name + ' (from PDF)"?')) return;
-  c.name = c.name + ' (from PDF)';
-  addClass(c); commit(); toast('Chart rebuilt from the PDF.');
-});
 
 
 /* ============================ Import class list ============================
@@ -1909,21 +2070,22 @@ function infoStudents(info, front){
 async function startImport(file){
   let res;
   try { res = await readImportFile(file); }
-  catch(err){ alert('Could not read "' + file.name + '". ' + (err && err.message ? err.message : '')); return; }
+  catch(err){ tell('Could not read "' + file.name + '"', err && err.message ? err.message : ''); return; }
   if (res.kind === 'seatmonster'){
-    if (!confirm('This PDF was printed from Seat Monster. Rebuild that chart as a new class?')) return;
-    const c = normalizeClass(res.data); c.id = uid(); c.name += ' (from PDF)'; addClass(c); commit(); toast('Chart rebuilt from the PDF.'); return;
+    const c = normalizeClass(res.data); c.id = uid();
+    if (!(await ask({ title:'Rebuild this chart?', message:'This PDF was printed from Seat Monster. "' + c.name + '" (' + allStudents(c).length + ' students) will come back as a new class called "' + c.name + ' (from PDF)".', ok:'Rebuild' }))) return;
+    c.name += ' (from PDF)'; addClass(c); commit(); toast('Chart rebuilt from the PDF.', true); return;
   }
   const infos = (res.kind === 'multi' ? res.classes : [res]).map(toInfo).filter(Boolean)
     .filter(info => infoStudents(info, 'top').students.length);
-  if (!infos.length){ alert('No student names were found in "' + file.name + '". Try a file with one student per row, or a column headed "Name" (or "First" and "Last").'); return; }
+  if (!infos.length){ tell('No student names found', 'Seat Monster could not find names in "' + file.name + '". Try a file with one student per row, or a column headed "Name" (or "First" and "Last").'); return; }
   const anyLayout = infos.some(i => i.mode === 'layout');
   const hint = (infos.find(i => i.frontHint) || {}).frontHint;
   // Seating chart PDFs (like Jupiter's) draw the room with the board at the bottom unless they say otherwise.
   const front = hint || (infos.some(i => i.pdf) ? 'bottom' : 'top');
   imp = { infos, include: infos.map(() => true), fileName: file.name, front, frontKnown: !!hint, useSeats: infos.some(i => i.mode !== 'list'), anyLayout };
   renderImport();
-  $('#impReplace').checked = true;
+  $('#impReplace').checked = cur().sample || !allStudents(cur()).length;
   $('#impModal').classList.add('open');
 }
 function renderImport(){
@@ -1972,6 +2134,7 @@ function renderImport(){
 }
 function fillClass(c, info, r){
   let seated = 0, unplaced = 0;
+  if (info.mode === 'layout' && imp.useSeats && (imp.front === 'top' || imp.front === 'bottom')) c.front = imp.front;
   const m = info.meta || {};
   if (m.course) c.course = m.course;
   if (m.teacher) c.teacher = m.teacher;
@@ -2012,7 +2175,7 @@ function applyImport(){
   });
   if (multi && wasSample && made){ delete state.classes[wasSample]; state.order = state.order.filter(id => id !== wasSample); }
   $('#impModal').classList.remove('open'); imp = null;
-  toast((multi ? 'Imported ' + made + ' classes, ' : 'Imported ') + students + ' students' + (unplaced ? ' (' + unplaced + ' in Unplaced)' : '') + '.');
+  toast((multi ? 'Imported ' + made + ' classes, ' : 'Imported ') + students + ' students' + (unplaced ? ' (' + unplaced + ' without a desk)' : '') + '. Next: check the seats, then Print.', true);
   commit();
 }
 $('#importBtn').addEventListener('click', () => $('#importIn').click());
@@ -2032,9 +2195,181 @@ window.addEventListener('drop', e => {
   startImport(e.dataTransfer.files[0]);
 });
 
+
+/* ============================ Front of room & doors ============================ */
+const DOOR_GUTTER = 15;   // px of wall space kept clear on any side that has a door
+function renderRoom(c){
+  const room = $('#room');
+  room.className = 'sh-room front-' + c.front + (room.classList.contains('dragging-front') ? ' dragging-front' : '');
+  const pad = side => c.doors.some(d => d.side === side) ? DOOR_GUTTER + 'px' : '0';
+  room.style.padding = [pad('top'), pad('right'), pad('bottom'), pad('left')].join(' ');
+  $$('#room .door').forEach(n => n.remove());
+  c.doors.forEach((d, i) => {
+    const n = el('div', 'door ' + (d.side === 'top' || d.side === 'bottom' ? 'h' : 'v'), 'DOOR');
+    n.dataset.i = i; n.title = 'Drag along any wall. Hover to remove.';
+    if (d.side === 'top' || d.side === 'bottom'){ n.style.left = (d.pos * 100) + '%'; n.style[d.side] = '1px'; }
+    else { n.style.top = (d.pos * 100) + '%'; n.style[d.side] = '1px'; }
+    const x = el('span', 'x', '×'); x.title = 'Remove this door'; n.appendChild(x);
+    room.appendChild(n);
+  });
+  placeFrontHandle();
+}
+function placeFrontHandle(){
+  const b = $('#banner'), h = $('#frontHandle'), room = $('#room');
+  if (!b || !h) return;
+  h.style.left = (b.offsetLeft + b.offsetWidth + 4) + 'px';
+  h.style.top = (b.offsetTop + Math.max(0, (b.offsetHeight - h.offsetHeight) / 2)) + 'px';
+  if (cur().front === 'left' || cur().front === 'right'){ h.style.left = (b.offsetLeft + (b.offsetWidth - h.offsetWidth) / 2) + 'px'; h.style.top = (b.offsetTop + b.offsetHeight + 4) + 'px'; }
+}
+// which wall is the pointer nearest, and how far along it (0..1)?
+function nearestWall(ev){
+  const r = $('#room').getBoundingClientRect();
+  const fx = (ev.clientX - r.left) / r.width, fy = (ev.clientY - r.top) / r.height;
+  const dists = { top: fy, bottom: 1 - fy, left: fx, right: 1 - fx };
+  const side = Object.keys(dists).reduce((a, b) => dists[a] <= dists[b] ? a : b);
+  const pos = side === 'top' || side === 'bottom' ? fx : fy;
+  return { side, pos: Math.max(0.03, Math.min(0.97, pos)) };
+}
+function showEdgeHint(side){
+  const h = $('#edgeHint'); if (!side){ h.style.display = 'none'; return; }
+  const t = 22 + 'px';
+  Object.assign(h.style, { display:'block', top: side === 'bottom' ? 'auto' : '0', bottom: side === 'top' ? 'auto' : '0',
+    left: side === 'right' ? 'auto' : '0', right: side === 'left' ? 'auto' : '0',
+    width: side === 'left' || side === 'right' ? t : 'auto', height: side === 'top' || side === 'bottom' ? t : 'auto' });
+}
+$('#frontHandle').addEventListener('pointerdown', e => {
+  e.preventDefault(); const h = e.currentTarget; h.setPointerCapture(e.pointerId);
+  $('#room').classList.add('dragging-front');
+  const move = ev => showEdgeHint(nearestWall(ev).side);
+  const up = ev => {
+    h.removeEventListener('pointermove', move); h.removeEventListener('pointerup', up);
+    $('#room').classList.remove('dragging-front'); showEdgeHint(null);
+    const side = nearestWall(ev).side;
+    if (side !== cur().front){ cur().front = side; commit(); toast('Front of room moved to the ' + side + '. Row 1 is the row nearest the board.'); }
+  };
+  h.addEventListener('pointermove', move); h.addEventListener('pointerup', up);
+});
+$('#room').addEventListener('pointerdown', e => {
+  const n = e.target.closest('.door'); if (!n) return;
+  const i = +n.dataset.i, c = cur();
+  if (e.target.classList.contains('x')){ e.preventDefault(); c.doors.splice(i, 1); commit(); return; }
+  e.preventDefault(); n.setPointerCapture(e.pointerId);
+  const move = ev => {
+    const w = nearestWall(ev); c.doors[i] = w;
+    n.className = 'door ' + (w.side === 'top' || w.side === 'bottom' ? 'h' : 'v');
+    n.style.left = n.style.right = n.style.top = n.style.bottom = '';
+    if (w.side === 'top' || w.side === 'bottom'){ n.style.left = (w.pos * 100) + '%'; n.style[w.side] = '1px'; }
+    else { n.style.top = (w.pos * 100) + '%'; n.style[w.side] = '1px'; }
+  };
+  const up = () => { n.removeEventListener('pointermove', move); n.removeEventListener('pointerup', up); commit(); };
+  n.addEventListener('pointermove', move); n.addEventListener('pointerup', up);
+});
+$('#room').addEventListener('click', e => { if (e.target.closest('.door')) e.stopPropagation(); });
+$('#frontSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; cur().front = b.dataset.v; commit(); });
+$('#addDoor').addEventListener('click', () => {
+  const c = cur(); if (c.doors.length >= 8){ toast('That is plenty of doors!'); return; }
+  const side = c.front === 'right' ? 'left' : 'right';
+  const taken = c.doors.filter(d => d.side === side).map(d => d.pos);
+  const pos = [0.15, 0.85, 0.5, 0.3, 0.7].find(p => !taken.some(t => Math.abs(t - p) < 0.1)) || 0.5;
+  c.doors.push({ side, pos }); commit(); toast('Door added. Drag it to where your door is.');
+});
+window.addEventListener('resize', placeFrontHandle);
+
+
+/* ============================ Undo, steppers, guide ============================ */
+$('#undoBtn').addEventListener('click', undo);
+document.addEventListener('keydown', e => {
+  if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== 'z' || e.shiftKey) return;
+  const t = e.target; if (t.closest && (t.closest('input,textarea,select,[contenteditable="true"]'))) return;
+  if ($$('.modal.open').length) return;
+  e.preventDefault(); undo();
+});
+$$('.stepper').forEach(st => st.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const inp = st.querySelector('input');
+  const v = Math.max(+inp.min, Math.min(+inp.max, (Number(inp.value) || 0) + Number(b.dataset.d)));
+  inp.value = v; inp.dispatchEvent(new Event('change'));
+}));
+$('#helpBtn').addEventListener('click', () => { $('#guideModal').classList.add('open'); setTimeout(() => $('#guideClose').focus(), 30); });
+$('#guideClose').addEventListener('click', () => $('#guideModal').classList.remove('open'));
+$('#guideModal').addEventListener('keydown', e => { if (e.key === 'Escape') $('#guideModal').classList.remove('open'); });
+
+/* ============================ Move (tap a student, then a desk) ============================ */
+let moving = null;   // {from:'seat', r, c} | {from:'drawer', id}
+function moveStudent(src, r, col){
+  const c = cur();
+  if (src.from === 'seat'){
+    if (src.r === r && src.c === col) return false;
+    const a = c.grid[src.r][src.c]; c.grid[src.r][src.c] = c.grid[r][col]; c.grid[r][col] = a;
+  } else {
+    const i = c.unplaced.findIndex(s => s.id === src.id); if (i < 0) return false;
+    const s = c.unplaced.splice(i, 1)[0]; const old = c.grid[r][col];
+    if (old.type === 'student') c.unplaced.splice(i, 0, old.s);
+    c.grid[r][col] = { type:'student', s };
+  }
+  return true;
+}
+function moveToDrawer(src){
+  const c = cur(); const cell = c.grid[src.r][src.c]; if (cell.type !== 'student') return false;
+  c.unplaced.push(cell.s); c.grid[src.r][src.c] = blankCell(); return true;
+}
+function startMove(src){
+  moving = src; const c = cur();
+  const s = src.from === 'seat' ? c.grid[src.r][src.c].s : c.unplaced.find(x => x.id === src.id);
+  $('#moveText').textContent = 'Click the desk to move ' + fullName(s) + ' to' + (src.from === 'seat' ? ', or the "without a desk" list.' : '.');
+  $('#moveBar').classList.remove('hidden'); document.body.classList.add('moving');
+  const td = src.from === 'seat' && document.querySelector('td[data-r="' + src.r + '"][data-c="' + src.c + '"]'); if (td) td.classList.add('move-src');
+}
+function endMove(){ moving = null; $('#moveBar').classList.add('hidden'); document.body.classList.remove('moving'); $$('.move-src').forEach(n => n.classList.remove('move-src')); }
+$('#moveCancel').addEventListener('click', endMove);
+document.addEventListener('keydown', e => { if (moving && e.key === 'Escape') endMove(); });
+$('#edMove').addEventListener('click', () => {
+  const src = ed.kind === 'seat' ? { from:'seat', r:ed.r, c:ed.c } : { from:'drawer', id:ed.id };
+  closeEditor(); startMove(src);
+});
+// clicks while moving go to the move, not the editor (capture phase runs first)
+grid.addEventListener('click', e => {
+  if (!moving) return;
+  e.stopImmediatePropagation();
+  const td = e.target.closest('td[data-r]'); if (!td) return;
+  const cell = cur().grid[td.dataset.r][td.dataset.c];
+  if (cell.type === 'log' && cur().show.log){ toast('That desk is the assignment log. Pick another desk.'); return; }
+  const src = moving; endMove();
+  if (moveStudent(src, +td.dataset.r, +td.dataset.c)) commit();
+}, true);
+drawer.addEventListener('click', e => {
+  if (!moving) return;
+  e.stopImmediatePropagation();
+  const src = moving; endMove();
+  if (src.from === 'seat' && moveToDrawer(src)) commit();
+}, true);
+
+/* ============================ Auto-arrange ============================ */
+$('#arrangeBtn').addEventListener('click', () => {
+  if (!allStudents(cur()).length){ toast('Import or add students first.'); return; }
+  $('#arrangeModal').classList.add('open');
+});
+$('#arCancel').addEventListener('click', () => $('#arrangeModal').classList.remove('open'));
+$('#arrangeModal').addEventListener('keydown', e => { if (e.key === 'Escape') $('#arrangeModal').classList.remove('open'); });
+$('#arrangeModal').addEventListener('click', e => {
+  const b = e.target.closest('button[data-sort]'); if (!b) return;
+  const c = cur(); const list = allStudents(c).slice();
+  const ln = s => (s.last + ' ' + s.first).toLowerCase(), fn = s => (s.first + ' ' + s.last).toLowerCase();
+  const by = {
+    az: (a, b) => ln(a).localeCompare(ln(b)),
+    first: (a, b) => fn(a).localeCompare(fn(b)),
+    group: (a, b) => (a.group || '~').localeCompare(b.group || '~', undefined, { numeric:true }) || ln(a).localeCompare(ln(b)),
+    front: (a, b) => (b.tags.some(t => /^(IEP|504|ENL|ELL|ESL|ML|MLL)$/.test(t)) - a.tags.some(t => /^(IEP|504|ENL|ELL|ESL|ML|MLL)$/.test(t))) || ln(a).localeCompare(ln(b))
+  }[b.dataset.sort];
+  if (by) list.sort(by); else for (let i = list.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
+  clearRosterOf(c);
+  for (const s of list){ const seat = firstEmptySeat(c); if (seat) c.grid[seat[0]][seat[1]] = { type:'student', s }; else c.unplaced.push(s); }
+  $('#arrangeModal').classList.remove('open'); commit();
+  toast('Students arranged' + (c.unplaced.length ? ' (' + c.unplaced.length + ' without a desk)' : '') + '.', true);
+});
+
 /* ============================ Misc ============================ */
 $('#printBtn').addEventListener('click', () => window.print());
-$('#printBtn2').addEventListener('click', () => window.print());
 $('#togglePanel').addEventListener('click', () => { document.body.classList.toggle('panel-hidden'); fitSheet(); });
 window.addEventListener('resize', fitSheet);
 window.addEventListener('beforeprint', () => { clearTimeout(saveTimer); StorageAdapter.save(state); updatePdfData(); });
@@ -2046,7 +2381,10 @@ if (LOGO_SRC){
 }
 state = loadState();
 renderAll();
-if (StorageAdapter.load()) $('#savedBadge').textContent = 'Saved locally';
+const hadSaved = !!StorageAdapter.load();
+if (hadSaved){ $('#savedBadge').classList.remove('hidden'); $('#savedBadge').textContent = 'Saved locally'; }
+else $$('details.sec').forEach(d => { d.open = d.querySelector('summary').textContent.trim() === 'Students'; });
+lastSnap = JSON.stringify(state);
 </script>
 </body>
 </html>
