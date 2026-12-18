@@ -1,5 +1,7 @@
 # Seat Monster
 
+<img src="seat-monster-logo.jpg" alt="Seat Monster logo" width="220">
+
 A printable, one-page classroom seating chart with student cards, paper daily-tracking boxes and an assignment log.
 
 - **One file:** everything is in `index.html` (plain HTML, CSS and JavaScript). No build step, no frameworks.
@@ -12,5 +14,5 @@ A printable, one-page classroom seating chart with student cards, paper daily-tr
 3. Drag students between desks, click a desk to edit it, or set desks to **LOG** for the assignment log.
 4. Click **Print / Save as PDF**. The chart always fits on one page (US Letter).
 
-## Adding your own logo
-Put a square image (for example `logo.png`) next to `index.html`, then set `const LOGO_SRC = 'logo.png';` near the top of the script in `index.html`.
+## Logo
+The sidebar and browser-tab icon use a small crop of the Seat Monster logo, embedded inside `index.html` (`const LOGO_SRC`) so the single file still works offline. To swap it, set `LOGO_SRC` to another image file name in the same folder, or to a `data:` URL.
