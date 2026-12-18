@@ -152,6 +152,12 @@ td:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#0f172a;color:#fff;padding:8px 14px;border-radius:8px;font-size:13px;opacity:0;pointer-events:none;transition:opacity .2s;z-index:60;max-width:90vw}
 .toast.show{opacity:.95}
 .hidden{display:none!important}
+.implist{max-height:220px;overflow:auto;border:1px solid var(--faint);border-radius:6px;padding:4px 8px;font-size:13px;margin-top:8px}
+.improw{padding:2px 0;border-bottom:1px solid #f1f5f9}
+.improw span{color:var(--muted)}
+.improw .seatref{float:right}
+.impclass{display:flex;align-items:center;gap:8px;padding:3px 0;font-size:13.5px}
+body.filedrag .stage{outline:3px dashed var(--accent);outline-offset:-10px}
 .copyright,.stage-copy{display:flex;flex-direction:column;gap:1px;font-size:11.5px;line-height:1.35;color:var(--muted)}
 .copyright{margin-top:18px;padding-top:10px;border-top:1px solid var(--faint)}
 .copyright b,.stage-copy b{color:var(--ink);letter-spacing:.06em;font-size:12px}
@@ -192,7 +198,7 @@ body.panel-hidden .stage-copy{display:flex}
 
     <div id="sampleNote" class="sample-note hidden">
       <span>This is a <b>sample roster</b> of fictional students.</span>
-      <button class="btn" id="clearSample">Clear Roster</button>
+      <span style="display:flex;flex-direction:column;gap:4px"><button class="btn primary" id="importBtn2">Import class list</button><button class="btn" id="clearSample">Clear Roster</button></span>
     </div>
 
     <details class="sec" open>
@@ -230,7 +236,7 @@ body.panel-hidden .stage-copy{display:flex}
         <div class="row2">
           <div class="field"><label for="f_cycleLen">Days in cycle (1–12)</label><input type="number" id="f_cycleLen" min="1" max="12"></div>
           <div class="field"><label for="f_pattern">This class meets on</label>
-            <select id="f_pattern"><option value="all">Every day</option><option value="odd">Odd days</option><option value="even">Even days</option><option value="custom">Custom labels</option></select>
+            <select id="f_pattern"><option value="all">Every day (D1, D2…)</option><option value="week">Weekdays (M, T, W, Th, F)</option><option value="odd">Odd days</option><option value="even">Even days</option><option value="custom">Custom labels</option></select>
           </div>
         </div>
         <div class="field" id="customDaysWrap"><label for="f_customDays">Box labels, separated by commas</label><input type="text" id="f_customDays" placeholder="D1, D3, D5, D7, D9"></div>
@@ -248,10 +254,13 @@ body.panel-hidden .stage-copy{display:flex}
     <details class="sec" open>
       <summary>Students</summary>
       <div class="btns">
+        <button class="btn primary" id="importBtn">Import class list…</button>
         <button class="btn" id="pasteBtn">Paste roster…</button>
         <button class="btn" id="addStudentBtn">Add student</button>
         <button class="btn danger" id="clearRoster">Clear roster</button>
       </div>
+      <input type="file" id="importIn" class="hidden" accept=".pdf,.xlsx,.xlsm,.docx,.csv,.tsv,.txt,.xls,.doc,application/pdf,text/csv,text/plain">
+      <p class="tip">Import reads Jupiter (and similar) seating chart PDFs, Excel, Word, CSV or text files. You can also drag a file onto the page. The file is read on this computer and never uploaded.</p>
       <div class="lbl" style="margin:8px 0 4px">Unplaced students (drag onto a desk, or drag a desk here)</div>
       <div class="drawer" id="drawer"></div>
     </details>
@@ -360,6 +369,30 @@ body.panel-hidden .stage-copy{display:flex}
     <div class="err" id="pErr"></div>
     <div class="foot"><span></span>
       <div class="btns" style="margin:0"><button class="btn" id="pCancel">Cancel</button><button class="btn primary" id="pGo">Add students</button></div>
+    </div>
+  </div>
+</div>
+
+<!-- Import preview -->
+<div class="modal" id="impModal" role="dialog" aria-modal="true" aria-labelledby="impTitle">
+  <div class="dlg" style="width:min(520px,100%)">
+    <h2 id="impTitle">Import class list</h2>
+    <p id="impSummary" style="margin:4px 0"></p>
+    <p class="tip" id="impTags"></p>
+    <div id="impClasses" class="hidden"></div>
+    <div id="impSeatOpts">
+      <div class="field"><span class="lbl">Seating</span>
+        <div class="seg" id="impHow"><button data-v="seats">Seat them as in the file</button><button data-v="fill">Just fill desks, front row first</button></div>
+      </div>
+      <div class="field" id="impFrontWrap"><span class="lbl">In the file, the front of the room (board) is at the</span>
+        <div class="seg" id="impFront"><button data-v="bottom">Bottom</button><button data-v="top">Top</button></div>
+        <span class="tip" id="impFrontNote" style="margin:2px 0 0"></span>
+      </div>
+    </div>
+    <label class="check" id="impReplaceWrap"><input type="checkbox" id="impReplace" checked> Replace the students in the current class</label>
+    <div class="implist" id="impList"></div>
+    <div class="foot"><span></span>
+      <div class="btns" style="margin:0"><button class="btn" id="impCancel">Cancel</button><button class="btn primary" id="impGo">Import</button></div>
     </div>
   </div>
 </div>
@@ -489,7 +522,7 @@ function normalizeClass(raw){
   // older saves stored only "cycle" (5 or 6)
   const len = Number(raw.cycleLen != null ? raw.cycleLen : raw.cycle);
   c.cycleLen = len >= 1 && len <= 12 ? Math.round(len) : 5;
-  c.dayPattern = ['all','odd','even','custom'].includes(raw.dayPattern) ? raw.dayPattern : 'all';
+  c.dayPattern = ['all','week','odd','even','custom'].includes(raw.dayPattern) ? raw.dayPattern : 'all';
   c.customDays = str(raw.customDays, 200);
   c.double = !!raw.double;
   c.grid = emptyGrid(c.rows, c.cols);
@@ -587,6 +620,7 @@ function densityFor(c){
    odd days D1 D3 D5 D7 D9 of a 10-day cycle, or the teacher's own labels. */
 const MAX_BOXES = 12;
 function dayLabels(c){
+  if (c.dayPattern === 'week') return ['M','T','W','Th','F'];
   if (c.dayPattern === 'custom'){
     const list = c.customDays.split(',').map(t => t.trim().slice(0, 10)).filter(Boolean).slice(0, MAX_BOXES);
     if (list.length) return list;
@@ -744,7 +778,7 @@ function renderSidebar(){
   $$('#orientSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === c.orientation));
   setVal('#f_cycleLen', c.cycleLen); setVal('#f_customDays', c.customDays);
   $('#f_pattern').value = c.dayPattern;
-  $('#f_cycleLen').closest('.field').classList.toggle('hidden', c.dayPattern === 'custom');
+  $('#f_cycleLen').closest('.field').classList.toggle('hidden', c.dayPattern === 'custom' || c.dayPattern === 'week');
   $('#customDaysWrap').classList.toggle('hidden', c.dayPattern !== 'custom');
   $('#dayPreview').textContent = 'Boxes: ' + dayLabels(c).join('  ');
   $('#t_group').checked = c.show.group; $('#t_tags').checked = c.show.tags; $('#t_metric').checked = c.show.metric;
@@ -1179,9 +1213,9 @@ function findPdfCode(text){
 }
 
 // --- a small, forgiving PDF reader (just enough to find our text) ---
-async function inflate(bytes){
+async function inflate(bytes, fmt){
   if (typeof DecompressionStream === 'undefined') return null;
-  const ds = new DecompressionStream('deflate');
+  const ds = new DecompressionStream(fmt || 'deflate');
   const writer = ds.writable.getWriter();
   writer.write(bytes).catch(() => {}); writer.close().catch(() => {});
   const reader = ds.readable.getReader(); const parts = []; let n = 0;
@@ -1192,6 +1226,20 @@ async function inflate(bytes){
 }
 const latin1 = bytes => { let s = ''; for (let i = 0; i < bytes.length; i += 8192) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 8192)); return s; };
 
+function ascii85(bytes){
+  const out = []; let tuple = 0, n = 0;
+  for (let i = 0; i < bytes.length; i++){
+    const c = bytes[i];
+    if (c === 126) break;                      // ~> end
+    if (c <= 32) continue;
+    if (c === 122 && n === 0){ out.push(0, 0, 0, 0); continue; }   // z
+    if (c < 33 || c > 117) continue;
+    tuple = tuple * 85 + (c - 33); n++;
+    if (n === 5){ out.push((tuple >>> 24) & 255, (tuple >>> 16) & 255, (tuple >>> 8) & 255, tuple & 255); tuple = 0; n = 0; }
+  }
+  if (n > 1){ for (let k = n; k < 5; k++) tuple = tuple * 85 + 84; const b = [(tuple >>> 24) & 255, (tuple >>> 16) & 255, (tuple >>> 8) & 255, tuple & 255]; out.push(...b.slice(0, n - 1)); }
+  return new Uint8Array(out);
+}
 async function readPdfObjects(bytes){
   const raw = latin1(bytes);
   const objs = {};   // num -> {dict, data (string, decoded stream) }
@@ -1212,7 +1260,8 @@ async function readPdfObjects(bytes){
     const lm = dict.match(/\/Length\s+(\d+)(\s+\d+\s+R)?/);
     if (lm && !lm[2] && +lm[1] <= len) len = +lm[1];
     let data = bytes.subarray(ds, ds + len);
-    if (/\/FlateDecode/.test(dict)){ const inf = await inflate(data); data = inf || new Uint8Array(0); }
+    if (/\/ASCII85Decode|\/A85/.test(dict)) data = ascii85(data);
+    if (/\/FlateDecode|\/Fl\b/.test(dict)){ const inf = await inflate(data); data = inf || new Uint8Array(0); }
     objs[h.num] = { dict, data: latin1(data) };
   }
   // objects packed inside object streams
@@ -1343,6 +1392,644 @@ $('#pdfIn').addEventListener('change', async e => {
   if (!confirm('Found "' + c.name + '" with ' + n + ' students in this PDF.\n\nAdd it as a new class called "' + c.name + ' (from PDF)"?')) return;
   c.name = c.name + ' (from PDF)';
   addClass(c); commit(); toast('Chart rebuilt from the PDF.');
+});
+
+
+/* ============================ Import class list ============================
+   One button (or drag a file onto the page) reads a class list from
+   CSV / TSV / TXT, Excel (.xlsx), Word (.docx) or PDF, entirely inside this
+   page. Nothing is uploaded. It then decides whether the file is:
+     - a roster (a list, usually with a header row: Name, IEP, 504, ENL...)
+     - a seating layout (names arranged like desks, e.g. a Word table or a
+       seating chart PDF), in which case students are seated where they are.
+   ===================================================================== */
+const IMPORT_TAG_RE = /^(iep|504|enl|ell|esl|ml|mll|sped|swd|lep)$/i;
+const NOT_NAME_RE = /^(front|back|board|smart\s*board|whiteboard|white\s*board|teacher|teacher'?s?\s*desk|desk|door|window|row|seat|seats|period|room|page|date|class|chart|seating|seating\s*chart|empty|blank|absent|none|n\/a|total|students?|names?|first|last|grade|id|section|course|log)$/i;
+const FRONT_RE = /\b(front|board|smart\s*board|whiteboard|teacher)\b/i;
+
+function looksLikeName(t){
+  t = String(t || '').trim();
+  if (t.length < 2 || t.length > 45) return false;
+  if (/\d/.test(t)) return false;
+  if (IMPORT_TAG_RE.test(t) || NOT_NAME_RE.test(t)) return false;
+  if (!/^[\p{L}][\p{L}\p{M}'’.\- ]*(,\s*[\p{L}][\p{L}\p{M}'’.\- ]*)?$/u.test(t)) return false;
+  const words = t.replace(',', ' ').split(/\s+/).filter(Boolean);
+  if (words.length > 4) return false;
+  if (words.some(w => NOT_NAME_RE.test(w)) && words.length <= 2 && !/,/.test(t)) return false;
+  return /\p{Lu}/u.test(t) || words.length >= 2;
+}
+function splitName(name){
+  name = String(name || '').replace(/\s+/g, ' ').replace(/\s*\(.*?\)\s*/g, ' ').trim();
+  const cm = name.match(/^([^,]+),\s*(.+)$/);
+  if (cm) name = cm[2].trim() + ' ' + cm[1].trim();
+  const sp = name.indexOf(' ');
+  return { first: sp < 0 ? name : name.slice(0, sp), last: sp < 0 ? '' : name.slice(sp + 1) };
+}
+function normTag(t){ t = t.toUpperCase(); return t; }
+/* Read tags, a group and a metric out of free text such as "IEP / ENL  Grp 2  Rdg: 78" */
+function applyExtras(s, text){
+  text = String(text || '').trim(); if (!text) return;
+  const paren = text.match(/\(([^)]*)\)/g);
+  if (paren) paren.forEach(p => applyExtras(s, p.slice(1, -1)));
+  text = text.replace(/\([^)]*\)/g, ' ');
+  const g = text.match(/\b(grp|group|pod|table|team)\s*[:#]?\s*([A-Za-z0-9]+)\b/i);
+  if (g && !s.group){ s.group = (g[1].length <= 3 ? g[1][0].toUpperCase() + g[1].slice(1).toLowerCase() : g[1][0].toUpperCase() + g[1].slice(1).toLowerCase()) + ' ' + g[2]; text = text.replace(g[0], ' '); }
+  const m = text.match(/\b(rdg|reading|lexile|f&p|math)\b[^,;|]*/ig);
+  if (m){ m.forEach(x => { const v = x.trim(); s.metric = s.metric ? s.metric + ' · ' + v : v; text = text.replace(x, ' '); }); }
+  text.split(/[\s,\/;|·]+/).filter(Boolean).forEach(tok => { if (IMPORT_TAG_RE.test(tok) && !s.tags.includes(normTag(tok))) s.tags.push(normTag(tok)); });
+}
+function makeStudent(nameText, extras){
+  const nm = splitName(nameText);
+  const s = { first:nm.first, last:nm.last, group:'', tags:[], metric:'' };
+  (extras || []).forEach(x => applyExtras(s, x));
+  return s;
+}
+
+/* ---------- file readers ---------- */
+async function unzip(bytes, wanted){
+  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let eocd = -1;
+  for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 65557); i--) if (dv.getUint32(i, true) === 0x06054b50){ eocd = i; break; }
+  if (eocd < 0) throw new Error('This file looks damaged or is not a real .xlsx/.docx file.');
+  const n = dv.getUint16(eocd + 10, true); let p = dv.getUint32(eocd + 16, true);
+  const out = {}; const td = new TextDecoder();
+  for (let k = 0; k < n; k++){
+    if (dv.getUint32(p, true) !== 0x02014b50) break;
+    const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true);
+    const nlen = dv.getUint16(p + 28, true), xlen = dv.getUint16(p + 30, true), clen = dv.getUint16(p + 32, true), off = dv.getUint32(p + 42, true);
+    const name = td.decode(bytes.subarray(p + 46, p + 46 + nlen));
+    p += 46 + nlen + xlen + clen;
+    if (!wanted(name)) continue;
+    const start = off + 30 + dv.getUint16(off + 26, true) + dv.getUint16(off + 28, true);
+    const data = bytes.subarray(start, start + csize);
+    const raw = method === 0 ? data : method === 8 ? await inflate(data, 'deflate-raw') : null;
+    if (raw) out[name] = td.decode(raw);
+  }
+  return out;
+}
+const parseXml = str => new DOMParser().parseFromString(str, 'application/xml');
+const byTag = (node, tag) => Array.from(node.getElementsByTagNameNS('*', tag));
+
+async function readXlsx(bytes){
+  const f = await unzip(bytes, n => n === 'xl/sharedStrings.xml' || n === 'xl/workbook.xml' || n === 'xl/_rels/workbook.xml.rels' || /^xl\/worksheets\/[^/]+\.xml$/.test(n));
+  const shared = f['xl/sharedStrings.xml'] ? byTag(parseXml(f['xl/sharedStrings.xml']), 'si').map(si => byTag(si, 't').map(t => t.textContent).join('')) : [];
+  let sheetPath = null;
+  try {
+    const wb = parseXml(f['xl/workbook.xml']); const first = byTag(wb, 'sheet')[0];
+    const rid = first.getAttribute('r:id') || first.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id');
+    const rel = byTag(parseXml(f['xl/_rels/workbook.xml.rels']), 'Relationship').find(r => r.getAttribute('Id') === rid);
+    let t = rel.getAttribute('Target').replace(/^\/?xl\//, ''); sheetPath = 'xl/' + t;
+  } catch(e){}
+  if (!sheetPath || !f[sheetPath]) sheetPath = Object.keys(f).filter(k => /^xl\/worksheets\//.test(k)).sort()[0];
+  if (!sheetPath) throw new Error('No worksheet found in this Excel file.');
+  const doc = parseXml(f[sheetPath]); const rows = [];
+  byTag(doc, 'row').forEach((rowEl, ri) => {
+    const rIdx = (+rowEl.getAttribute('r') || ri + 1) - 1; let auto = 0;
+    byTag(rowEl, 'c').forEach(c => {
+      const ref = c.getAttribute('r'); let col = auto;
+      if (ref){ const letters = ref.replace(/\d+/g, ''); col = 0; for (const ch of letters) col = col * 26 + (ch.charCodeAt(0) - 64); col--; }
+      auto = col + 1;
+      const t = c.getAttribute('t'); const v = byTag(c, 'v')[0];
+      let val = '';
+      if (t === 's' && v) val = shared[+v.textContent] || '';
+      else if (t === 'inlineStr') val = byTag(c, 't').map(x => x.textContent).join('');
+      else if (v) val = v.textContent;
+      (rows[rIdx] = rows[rIdx] || [])[col] = val;
+    });
+  });
+  return { kind:'table', rows: Array.from(rows, r => Array.from(r || [], x => x == null ? '' : x)) };
+}
+
+async function readDocx(bytes){
+  const f = await unzip(bytes, n => n === 'word/document.xml');
+  if (!f['word/document.xml']) throw new Error('This Word file has no document text.');
+  const doc = parseXml(f['word/document.xml']);
+  const paraText = p => { let out = ''; const walk = n => { for (const ch of n.childNodes){ const ln = ch.localName; if (ln === 't') out += ch.textContent; else if (ln === 'br' || ln === 'cr') out += '\n'; else if (ln === 'tab') out += ' '; else if (ch.childNodes && ch.childNodes.length) walk(ch); } }; walk(p); return out; };
+  const tables = byTag(doc, 'tbl').filter(t => !t.parentNode.closest || !t.parentNode.closest('tbl'));
+  if (tables.length){
+    let best = null, bestN = -1;
+    for (const tb of tables){
+      const rows = byTag(tb, 'tr').map(tr => byTag(tr, 'tc').map(tc => byTag(tc, 'p').map(paraText).join('\n').split('\n').map(x => x.trim()).filter(Boolean).join('\n')));
+      const n = rows.reduce((a, r) => a + r.filter(x => x.trim()).length, 0);
+      if (n > bestN){ best = rows; bestN = n; }
+    }
+    return { kind:'table', rows: best };
+  }
+  return { kind:'lines', lines: byTag(doc, 'p').map(paraText).join('\n').split('\n') };
+}
+
+function readText(text){
+  const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).filter(l => l.trim());
+  const rows = lines.map(splitLine);
+  return rows.some(r => r.length > 1) ? { kind:'table', rows } : { kind:'lines', lines };
+}
+
+/* PDF: text pieces with their position on the page */
+function pdfFontMaps(objs){
+  const ref = v => { const m = v && v.match(/^(\d+)\s+\d+\s+R/); return m ? objs[+m[1]] : null; };
+  const cmapOf = {};
+  for (const k of Object.keys(objs)){
+    const d = objs[k].dict; const fm = d.match(/\/Font\s*(<<([\s\S]*?)>>|(\d+\s+\d+\s+R))/);
+    if (!fm) continue;
+    const inner = fm[2] != null ? fm[2] : ((ref(fm[3]) || {}).dict || '');
+    inner.replace(/\/([^\s\/<>\[\]()]+)\s+(\d+)\s+\d+\s+R/g, (_, name, num) => {
+      if (name in cmapOf) return;
+      const fo = objs[+num]; if (!fo) return;
+      const t = fo.dict.match(/\/ToUnicode\s+(\d+)\s+\d+\s+R/); const o = t && objs[+t[1]];
+      const f = o && o.data ? parseCMap(o.data) : { map:null, codeLen: /Type0/.test(fo.dict) ? 2 : 1 };
+      f.w = {}; f.dw = 500;
+      const df = fo.dict.match(/\/DescendantFonts\s*\[?\s*(\d+)\s+\d+\s+R/);
+      const wsrc = df && objs[+df[1]] ? objs[+df[1]].dict : fo.dict;
+      const dw = wsrc.match(/\/DW\s+([\d.]+)/); if (dw) f.dw = +dw[1];
+      let wm = wsrc.match(/\/W\s*\[([\s\S]*?\])\s*\]/) || wsrc.match(/\/W\s*\[([^\]]*)\]/);
+      if (!wm){ const wr = wsrc.match(/\/W\s+(\d+)\s+\d+\s+R/); if (wr && objs[+wr[1]]) wm = objs[+wr[1]].dict.match(/\[([\s\S]*)\]/); }
+      if (wm){
+        const toks = wm[1].match(/\[|\]|[-\d.]+/g) || []; let k = 0;
+        while (k < toks.length){
+          const c1 = +toks[k];
+          if (toks[k+1] === '['){ k += 2; let c = c1; while (k < toks.length && toks[k] !== ']') f.w[c++] = +toks[k++]; k++; }
+          else { const c2 = +toks[k+1], w = +toks[k+2]; for (let c = c1; c <= c2 && c - c1 < 65536; c++) f.w[c] = w; k += 3; }
+        }
+      }
+      const fc = fo.dict.match(/\/FirstChar\s+(\d+)/), ws = fo.dict.match(/\/Widths\s*\[([^\]]*)\]/);
+      if (fc && ws) ws[1].trim().split(/\s+/).forEach((w, i) => { f.w[+fc[1] + i] = +w; });
+      cmapOf[name] = f;
+    });
+  }
+  return cmapOf;
+}
+function pdfItems(objs){
+  const cmapOf = pdfFontMaps(objs);
+  const mul = (a, b) => [a[0]*b[0]+a[1]*b[2], a[0]*b[1]+a[1]*b[3], a[2]*b[0]+a[3]*b[2], a[2]*b[1]+a[3]*b[3], a[4]*b[0]+a[5]*b[2]+b[4], a[4]*b[1]+a[5]*b[3]+b[5]];
+  const items = []; let page = 0;
+  const keys = Object.keys(objs).map(Number).sort((a, b) => a - b);
+  for (const k of keys){
+    const src = objs[k].data;
+    if (!src || src.indexOf('BT') < 0 || src.indexOf('begincmap') >= 0) continue;
+    let ctm = [1,0,0,1,0,0], stack = [], tm = [1,0,0,1,0,0], lm = tm, font = null, size = 10, TL = 0, ops = [], arr = null, i = 0;
+    let adv = 0;   // width (text space, 1/1000 units) of what decode() last read
+    const decode = str => {
+      if (!font){ adv += str.length * 500; return str; }
+      let out = '';
+      for (let j = 0; j + font.codeLen <= str.length; j += font.codeLen){
+        let code = 0; for (let q = 0; q < font.codeLen; q++) code = code * 256 + str.charCodeAt(j + q);
+        const u = font.map ? font.map[code] : String.fromCharCode(code); if (u != null) out += u;
+        adv += font.w[code] != null ? font.w[code] : font.dw;
+      }
+      return out;
+    };
+    const emit = text => {
+      const wText = adv * size / 1000; adv = 0;
+      if (!text){ tm = mul([1,0,0,1, wText, 0], tm); return; }
+      const m = mul(tm, ctm); const fs = Math.abs(size * Math.hypot(m[2], m[3])) || 10;
+      const end = mul([1,0,0,1, wText, 0], tm); const me = mul(end, ctm);
+      items.push({ str:text, x:m[4], y:m[5], x2: me[4], fs, page });
+      tm = end;
+    };
+    const nums = () => ops.filter(o => typeof o === 'number');
+    while (i < src.length){
+      const ch = src[i];
+      if (/\s/.test(ch)){ i++; continue; }
+      if (ch === '%'){ while (i < src.length && src[i] !== '\n' && src[i] !== '\r') i++; continue; }
+      if (ch === '/'){ let j = i + 1; while (j < src.length && !/[\s\/<>\[\]()]/.test(src[j])) j++; ops.push({ name: src.slice(i + 1, j) }); i = j; continue; }
+      if (ch === '['){ arr = []; i++; continue; }
+      if (ch === ']'){ ops.push({ arr }); arr = null; i++; continue; }
+      if (ch === '('){
+        let depth = 1, j = i + 1, str = '';
+        while (j < src.length && depth > 0){
+          const c = src[j];
+          if (c === '\\'){
+            const n = src[j+1];
+            if (/[0-7]/.test(n)){ let o = n, q = j + 2; while (o.length < 3 && /[0-7]/.test(src[q])) o += src[q++]; str += String.fromCharCode(parseInt(o, 8) & 255); j = q; continue; }
+            if (n === '\r' || n === '\n'){ j += 2; if (n === '\r' && src[j] === '\n') j++; continue; }
+            str += ({ n:'\n', r:'\r', t:'\t', b:'\b', f:'\f' })[n] || n; j += 2; continue;
+          }
+          if (c === '(') depth++; else if (c === ')'){ depth--; if (!depth) break; }
+          str += c; j++;
+        }
+        (arr || ops).push({ s: str }); i = j + 1; continue;
+      }
+      if (ch === '<' && src[i+1] === '<'){ i += 2; continue; }
+      if (ch === '>' && src[i+1] === '>'){ i += 2; continue; }
+      if (ch === '<'){
+        const j = src.indexOf('>', i); const hex = src.slice(i + 1, j).replace(/\s+/g, '');
+        let str = ''; for (let q = 0; q < hex.length; q += 2) str += String.fromCharCode(parseInt((hex.substr(q, 2) + '0').slice(0, 2), 16));
+        (arr || ops).push({ s: str }); i = j + 1; continue;
+      }
+      if (/[-+.\d]/.test(ch)){ let j = i + 1; while (j < src.length && /[\d.]/.test(src[j])) j++; (arr || ops).push(parseFloat(src.slice(i, j)) || 0); i = j; continue; }
+      if (/[A-Za-z'"*]/.test(ch)){
+        let j = i; while (j < src.length && /[A-Za-z'"*\d]/.test(src[j])) j++;
+        const op = src.slice(i, j); i = j;
+        const n = nums();
+        switch (op){
+          case 'q': stack.push(ctm); break;
+          case 'Q': ctm = stack.pop() || ctm; break;
+          case 'cm': if (n.length >= 6) ctm = mul(n.slice(-6), ctm); break;
+          case 'BT': tm = lm = [1,0,0,1,0,0]; break;
+          case 'Tf': { const nm = ops.find(o => o && o.name); font = nm ? (cmapOf[nm.name] || null) : font; if (font && !font.w){ font.w = {}; font.dw = 500; } if (n.length) size = n[n.length - 1]; break; }
+          case 'Td': case 'TD': if (n.length >= 2){ if (op === 'TD') TL = -n[n.length - 1]; lm = mul([1,0,0,1,n[n.length-2],n[n.length-1]], lm); tm = lm; } break;
+          case 'Tm': if (n.length >= 6){ lm = tm = n.slice(-6); } break;
+          case 'TL': if (n.length) TL = n[n.length - 1]; break;
+          case 'T*': lm = mul([1,0,0,1,0,-TL], lm); tm = lm; break;
+          case 'Tj': case "'": case '"': {
+            if (op !== 'Tj'){ lm = mul([1,0,0,1,0,-TL], lm); tm = lm; }
+            const s = ops.filter(o => o && o.s != null).pop(); if (s) emit(decode(s.s)); break;
+          }
+          case 'TJ': {
+            const a = ops.filter(o => o && o.arr).pop(); if (!a) break;
+            let text = '';
+            for (const el of a.arr){ if (typeof el === 'number'){ adv -= el; if (el < -250) text += ' '; } else text += decode(el.s); }
+            emit(text); break;
+          }
+        }
+        ops = []; continue;
+      }
+      i++;
+    }
+    page++;
+  }
+  return items;
+}
+/* Join pieces that sit next to each other on the same line into phrases. */
+function pdfPhrases(items){
+  const its = items.filter(it => it.str.trim()).sort((a, b) => a.page - b.page || b.y - a.y || a.x - b.x);
+  const lines = [];
+  for (const it of its){
+    const ln = lines.length && lines[lines.length - 1];
+    if (ln && ln.page === it.page && Math.abs(ln.y - it.y) < Math.max(ln.fs, it.fs) * 0.45) ln.items.push(it);
+    else lines.push({ page: it.page, y: it.y, fs: it.fs, items: [it] });
+  }
+  const phrases = [];
+  for (const ln of lines){
+    ln.items.sort((a, b) => a.x - b.x);
+    let cur = null;
+    for (const it of ln.items){
+      const x2 = it.x2 != null && it.x2 > it.x ? it.x2 : it.x + it.str.length * it.fs * 0.5;
+      if (cur && it.x - cur.x2 < it.fs * 1.0){ cur.text += (/\s$/.test(cur.text) || /^\s/.test(it.str) || it.x - cur.x2 < it.fs * 0.15 ? '' : ' ') + it.str; cur.x2 = Math.max(cur.x2, x2); }
+      else { cur = { text: it.str, x: it.x, x2, y: ln.y, fs: it.fs, page: ln.page }; phrases.push(cur); }
+    }
+  }
+  phrases.forEach(p => p.text = p.text.replace(/\s+/g, ' ').trim());
+  return phrases.filter(p => p.text);
+}
+function cluster(values, gap){
+  const v = values.slice().sort((a, b) => a - b); const groups = [];
+  for (const x of v){ const g = groups[groups.length - 1]; if (g && x - g[g.length - 1] <= gap) g.push(x); else groups.push([x]); }
+  return groups.map(g => ({ lo: g[0], hi: g[g.length - 1], mid: g.reduce((a, b) => a + b, 0) / g.length }));
+}
+function pdfLayoutFromPage(page){
+  // Names in a desk are often split over two lines ("Shi Han" / "Zhang"): join them.
+  const isName = p => looksLikeName(p.text);
+  const ph = page.map(p => Object.assign({}, p));
+  const used = new Set();
+  const names = [];
+  const byY = ph.slice().sort((a, b) => b.y - a.y || a.x - b.x);
+  for (const p of byY){
+    if (used.has(p) || !isName(p)) continue;
+    used.add(p);
+    const cx = (p.x + p.x2) / 2; let cur = p, text = p.text;
+    for (let k = 0; k < 2; k++){
+      const below = byY.find(q => !used.has(q) && isName(q) && cur.y - q.y > cur.fs * 0.6 && cur.y - q.y < cur.fs * 1.7 && Math.abs((q.x + q.x2) / 2 - cx) < cur.fs * 2.2);
+      if (!below) break;
+      used.add(below); text += ' ' + below.text; cur = below;
+    }
+    names.push({ text, x: p.x, x2: Math.max(p.x2, cur.x2), cx, y: p.y, yLast: cur.y, fs: p.fs });
+  }
+  if (names.length < 4) return null;
+  const fs = names.map(n => n.fs).sort((a, b) => a - b)[Math.floor(names.length / 2)];
+  const cols = cluster(names.map(n => n.cx), fs * 2.2);
+  const rows = cluster(names.map(n => n.y), fs * 1.2);
+  if (cols.length < 2 || rows.length < 2) return null;
+  const idx = (cl, v) => cl.findIndex(g => v >= g.lo - 0.01 && v <= g.hi + 0.01);
+  const cells = {}; let clash = 0;
+  for (const n of names){
+    const key = idx(rows, n.y) + ',' + idx(cols, n.cx);
+    if (cells[key]) clash++; else cells[key] = { name: n, extras: [] };
+  }
+  const perCol = cols.map((_, ci) => names.filter(n => idx(cols, n.cx) === ci).length);
+  if (clash > names.length * 0.1 || (cols.length <= 3 && Math.min(...perCol) > 8)) return null;
+  // tag lines (IEP, 504, ENL...) belong to the name just above them in the same desk
+  const top = Math.max(...names.map(n => n.y));
+  const header = [];
+  for (const p of ph){
+    if (used.has(p)) continue;
+    if (p.y > top + fs * 0.8){ header.push(p); continue; }
+    let best = null, bd = Infinity;
+    for (const key in cells){
+      const c = cells[key].name;
+      if (Math.abs((p.x + p.x2) / 2 - c.cx) > fs * 4) continue;
+      const d = c.yLast - p.y; if (d > -fs * 0.3 && d < fs * 3 && d < bd){ bd = d; best = cells[key]; }
+    }
+    if (best) best.extras.push(p.text);
+  }
+  const R = rows.length;
+  const grid = rows.map(() => cols.map(() => ''));
+  for (const key in cells){ const [r, c] = key.split(',').map(Number); grid[R - 1 - r][c] = [cells[key].name.text].concat(cells[key].extras).join('\n'); }
+  const markers = ph.filter(p => FRONT_RE.test(p.text) && !used.has(p) && p.y <= top + fs);
+  const mid = (top + Math.min(...names.map(n => n.y))) / 2;
+  const frontHint = markers.length ? (markers[0].y < mid ? 'bottom' : 'top') : null;
+  // heading: left text = course, right text = "Teacher, Term"
+  header.sort((a, b) => b.y - a.y || a.x - b.x);
+  const meta = {};
+  const left = header.filter(h => !/,\s*.*\d{4}/.test(h.text))[0];
+  const right = header.find(h => /,/.test(h.text) && h !== left);
+  if (left){ meta.course = left.text; const pm = left.text.match(/\(([^)]+)\)\s*$/); meta.name = pm ? pm[1] : left.text; }
+  if (right){ const i = right.text.indexOf(','); meta.teacher = right.text.slice(0, i).trim(); meta.term = right.text.slice(i + 1).trim(); }
+  return { kind:'layout', grid, frontHint, meta, source:'seating chart PDF' };
+}
+async function readPdfImport(bytes){
+  const own = findPdfCode(latin1(bytes).replace(/\\\r?\n/g, ''));
+  if (own) return { kind:'seatmonster', data: own };
+  const { objs } = await readPdfObjects(bytes);
+  const phrases = pdfPhrases(pdfItems(objs));
+  if (!phrases.length) throw new Error('No text found in this PDF. If it is a scanned picture, print or export it from the original program instead.');
+  // One seating chart per page: a PDF with several classes becomes several classes.
+  const pages = [...new Set(phrases.map(p => p.page))];
+  const layouts = pages.map(pg => pdfLayoutFromPage(phrases.filter(p => p.page === pg))).filter(Boolean);
+  if (layouts.length > 1) return { kind:'multi', classes: layouts };
+  if (layouts.length === 1) return layouts[0];
+  // Otherwise treat each printed line as a table row.
+  const lineRows = []; let lastY = null, lastPage = null;
+  for (const p of phrases){
+    if (lastPage === p.page && lastY != null && Math.abs(lastY - p.y) < p.fs * 0.45) lineRows[lineRows.length - 1].push(p.text);
+    else lineRows.push([p.text]);
+    lastY = p.y; lastPage = p.page;
+  }
+  return { kind:'table', rows: lineRows };
+}
+
+/* ---------- turning a table into students ---------- */
+const HEAD = {
+  first: /^(student\s*)?first(\s*name)?$|^given(\s*name)?$/i,
+  last: /^(student\s*)?last(\s*name)?$|^surname$|^family(\s*name)?$/i,
+  name: /^(student(\s*name)?|name|full\s*name|student\s*full\s*name|name\s*\(last,\s*first\))$/i,
+  iep: /\biep\b|^sped$|special\s*ed|^swd$/i,
+  s504: /504/,
+  enl: /\b(enl|ell|esl|ml|mll|lep)\b|english\s*(language\s*)?learner|multilingual/i,
+  tags: /designation|program|flags?|tags?|services|accommodation|status/i,
+  math: /math/i,
+  reading: /read|rdg|lexile|f\s*&\s*p|\blevel\b/i,
+  group: /group|pod|table|team/i,
+  row: /^row$/i,
+  seat: /^(seat|col|column|desk|seat\s*#|position)$/i
+};
+const YES_RE = /^(y|yes|x|true|1|✓|✔|\*|active|iep|504|enl|ell|esl|ml|mll)$/i;
+function findHeader(rows){
+  for (let i = 0; i < Math.min(rows.length, 6); i++){
+    const r = rows[i].map(c => String(c).trim());
+    const hasName = r.some(c => HEAD.first.test(c) || HEAD.last.test(c) || HEAD.name.test(c));
+    if (hasName) return i;
+  }
+  return -1;
+}
+function rosterFromHeader(rows, hi){
+  const head = rows[hi].map(c => String(c).trim());
+  const col = {}; const claim = (key, j) => { if (col[key] == null) col[key] = j; };
+  head.forEach((h, j) => {
+    if (!h) return;
+    if (HEAD.first.test(h)) claim('first', j);
+    else if (HEAD.last.test(h)) claim('last', j);
+    else if (HEAD.name.test(h)) claim('name', j);
+    else if (HEAD.s504.test(h)) claim('s504', j);
+    else if (HEAD.iep.test(h)) claim('iep', j);
+    else if (HEAD.enl.test(h)) claim('enl', j);
+    else if (HEAD.math.test(h)) claim('math', j);
+    else if (HEAD.group.test(h)) claim('group', j);
+    else if (HEAD.reading.test(h)) claim('reading', j);
+    else if (HEAD.row.test(h)) claim('row', j);
+    else if (HEAD.seat.test(h)) claim('seat', j);
+    else if (HEAD.tags.test(h)) claim('tags', j);
+  });
+  const out = [];
+  for (const r of rows.slice(hi + 1)){
+    const g = k => col[k] == null ? '' : String(r[col[k]] == null ? '' : r[col[k]]).trim();
+    let nameText = g('name');
+    if (col.first != null || col.last != null) nameText = (g('first') + ' ' + g('last')).trim();
+    if (!nameText || !/\p{L}/u.test(nameText)) continue;
+    const s = makeStudent(nameText);
+    if (col.name != null && col.first == null && /,/.test(g('name')) === false && s.last === '' ) {}
+    const flag = (k, label) => { const v = g(k); if (v && YES_RE.test(v) || (v && v.toUpperCase() === label)) if (!s.tags.includes(label)) s.tags.push(label); };
+    flag('iep', 'IEP'); flag('s504', '504'); flag('enl', 'ENL');
+    if (g('tags')) applyExtras(s, g('tags'));
+    if (g('group')) s.group = /^\d+$/.test(g('group')) ? 'Grp ' + g('group') : g('group');
+    const metric = [];
+    if (g('reading')) metric.push(/^[A-Za-z]/.test(g('reading')) && /:/.test(g('reading')) ? g('reading') : 'Rdg: ' + g('reading'));
+    if (g('math')) metric.push(/:/.test(g('math')) ? g('math') : 'Math: ' + g('math'));
+    if (metric.length) s.metric = metric.join(' · ');
+    const rr = parseInt(g('row'), 10), ss = parseInt(g('seat'), 10);
+    if (rr > 0 && ss > 0) s._seat = [rr - 1, ss - 1];
+    out.push(s);
+  }
+  return out;
+}
+function interpretTable(rows){
+  rows = rows.map(r => (r || []).map(c => String(c == null ? '' : c).trim())).filter(r => r.some(Boolean));
+  if (!rows.length) return null;
+  const hi = findHeader(rows);
+  if (hi >= 0){
+    const list = rosterFromHeader(rows, hi);
+    const seated = list.filter(s => s._seat).length;
+    return { mode: seated >= list.length * 0.5 && seated ? 'seats' : 'list', students: list, source:'table with a header row' };
+  }
+  // A layout: names spread over several columns AND rows, like desks
+  const width = Math.max(...rows.map(r => r.length));
+  const filled = [], nameCells = [];
+  rows.forEach((r, i) => r.forEach((c, j) => { if (c){ filled.push([i, j]); if (looksLikeName(c.split('\n')[0])) nameCells.push([i, j]); } }));
+  const nameCols = new Set(nameCells.map(x => x[1])), nameRows = new Set(nameCells.map(x => x[0]));
+  const rowsWithManyNames = rows.filter((r, i) => nameCells.filter(x => x[0] === i).length >= 2).length;
+  if (nameCells.length >= 4 && nameCols.size >= 2 && nameRows.size >= 2 && rowsWithManyNames >= 2 && width <= 14){
+    return { mode:'layout', grid: rows.map(r => Array.from({ length: width }, (_, j) => r[j] || '')) };
+  }
+  // A plain list: first name-like cell in each row is the name, the rest are details
+  const list = [];
+  for (let r of rows){
+    let k = r.findIndex(c => looksLikeName(c.split('\n')[0]));
+    if (k < 0){
+      const m = r[0].match(/^([\p{L}][\p{L}\p{M}'’.\- ]*?(?:,\s*[\p{L}][\p{L}\p{M}'’.\- ]*?)?)\s*(?:[-–—:|(]|\s(?=(?:iep|504|enl|ell|esl|ml|mll|grp|group|pod|rdg|reading|math)\b))\s*(.*)$/iu);
+      if (!m || !looksLikeName(m[1].trim())) continue;
+      r = [m[1].trim() + (m[2] ? '\n' + m[2].replace(/\)\s*$/, '') : '')].concat(r.slice(1)); k = 0;
+    }
+    const s = makeStudent(r[k].split('\n')[0], [r[k].split('\n').slice(1).join(' ')].concat(r.filter((_, j) => j !== k)));
+    out: {
+      const rest = r.filter((_, j) => j > k);
+      rest.forEach((v, j) => { if (!s.group && j === 0 && v.length <= 8 && !/:/.test(v) && !IMPORT_TAG_RE.test(v) && !/\b(iep|504|enl)\b/i.test(v)) s.group = /^\d+$/.test(v) ? 'Grp ' + v : v; });
+    }
+    list.push(s);
+  }
+  return { mode:'list', students: list, source:'list' };
+}
+function layoutToSeats(grid, front){
+  // drop rows/cols that only hold room markers or nothing
+  let g = grid.map(r => r.map(c => (c && !looksLikeName(c.split('\n')[0])) ? (FRONT_RE.test(c) || NOT_NAME_RE.test(c.trim()) ? '' : c) : c));
+  g = g.filter(r => r.some(c => c && looksLikeName(c.split('\n')[0])));
+  const keep = g[0].map((_, j) => g.some(r => r[j] && looksLikeName(r[j].split('\n')[0])));
+  // keep inner empty columns (aisles become empty desks), trim only the outside ones
+  const firstC = keep.indexOf(true), lastC = keep.lastIndexOf(true);
+  g = g.map(r => r.slice(firstC, lastC + 1));
+  if (front === 'top') g = g.slice();         // file row 0 is nearest the board = Row 1
+  else g = g.slice().reverse();               // bottom of the file is the front
+  const students = [];
+  g.forEach((r, i) => r.forEach((c, j) => {
+    if (!c) return; const parts = c.split('\n'); if (!looksLikeName(parts[0])) return;
+    const s = makeStudent(parts[0], parts.slice(1)); s._seat = [i, j]; students.push(s);
+  }));
+  return { rows: g.length, cols: g[0] ? g[0].length : 0, students };
+}
+
+/* ---------- the import dialog ---------- */
+let imp = null;
+async function readImportFile(file){
+  const name = file.name.toLowerCase();
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  if (/\.xls$/.test(name)) throw new Error('This is an old-style Excel file (.xls). In Excel or Google Sheets choose File › Save As / Download › .xlsx or .csv, then import that.');
+  if (/\.doc$/.test(name)) throw new Error('This is an old-style Word file (.doc). Save it as .docx and import that.');
+  if (/\.xlsx$|\.xlsm$/.test(name)) return await readXlsx(bytes);
+  if (/\.docx$/.test(name)) return await readDocx(bytes);
+  if (/\.pdf$/.test(name) || latin1(bytes.subarray(0, 8)).startsWith('%PDF')) return await readPdfImport(bytes);
+  if (bytes[0] === 0x50 && bytes[1] === 0x4b) throw new Error('Seat Monster can read .xlsx, .docx, .csv, .txt and .pdf files.');
+  return readText(new TextDecoder().decode(bytes));
+}
+function frontFromGrid(grid){
+  const flat = grid.map(r => r.join(' '));
+  const half = Math.ceil(flat.length / 2);
+  const top = flat.slice(0, half).some(t => FRONT_RE.test(t)), bot = flat.slice(half).some(t => FRONT_RE.test(t));
+  return top && !bot ? 'top' : bot && !top ? 'bottom' : null;
+}
+function toInfo(res){
+  if (res.kind === 'layout') return { mode:'layout', grid: res.grid, frontHint: res.frontHint || frontFromGrid(res.grid), meta: res.meta || {}, pdf: true };
+  const info = res.kind === 'lines' ? interpretTable(res.lines.map(l => [l])) : interpretTable(res.rows);
+  if (info){ info.meta = {}; if (info.mode === 'layout') info.frontHint = frontFromGrid(info.grid); }
+  return info;
+}
+function infoStudents(info, front){
+  if (info.mode === 'layout') return layoutToSeats(info.grid, front);
+  const st = info.students;
+  return { rows: Math.max(0, ...st.filter(s => s._seat).map(s => s._seat[0] + 1)), cols: Math.max(0, ...st.filter(s => s._seat).map(s => s._seat[1] + 1)), students: st };
+}
+async function startImport(file){
+  let res;
+  try { res = await readImportFile(file); }
+  catch(err){ alert('Could not read "' + file.name + '". ' + (err && err.message ? err.message : '')); return; }
+  if (res.kind === 'seatmonster'){
+    if (!confirm('This PDF was printed from Seat Monster. Rebuild that chart as a new class?')) return;
+    const c = normalizeClass(res.data); c.id = uid(); c.name += ' (from PDF)'; addClass(c); commit(); toast('Chart rebuilt from the PDF.'); return;
+  }
+  const infos = (res.kind === 'multi' ? res.classes : [res]).map(toInfo).filter(Boolean)
+    .filter(info => infoStudents(info, 'top').students.length);
+  if (!infos.length){ alert('No student names were found in "' + file.name + '". Try a file with one student per row, or a column headed "Name" (or "First" and "Last").'); return; }
+  const anyLayout = infos.some(i => i.mode === 'layout');
+  const hint = (infos.find(i => i.frontHint) || {}).frontHint;
+  // Seating chart PDFs (like Jupiter's) draw the room with the board at the bottom unless they say otherwise.
+  const front = hint || (infos.some(i => i.pdf) ? 'bottom' : 'top');
+  imp = { infos, include: infos.map(() => true), fileName: file.name, front, frontKnown: !!hint, useSeats: infos.some(i => i.mode !== 'list'), anyLayout };
+  renderImport();
+  $('#impReplace').checked = true;
+  $('#impModal').classList.add('open');
+}
+function renderImport(){
+  const multi = imp.infos.length > 1;
+  const sets = imp.infos.map(i => infoStudents(i, imp.front));
+  const total = sets.reduce((a, r, k) => a + (imp.include[k] ? r.students.length : 0), 0);
+  const first = imp.infos[0], r0 = sets[0];
+  if (multi){
+    $('#impSummary').textContent = 'Found ' + imp.infos.length + ' classes in "' + imp.fileName + '". Each one becomes its own Seat Monster class.';
+  } else {
+    const what = first.mode === 'layout' ? 'a seating chart (' + r0.cols + ' columns × ' + r0.rows + ' rows)' : first.mode === 'seats' ? 'a list with row and seat numbers' : 'a list of students';
+    $('#impSummary').textContent = 'Found ' + total + ' student' + (total === 1 ? '' : 's') + ' in "' + imp.fileName + '". It looks like ' + what + '.';
+  }
+  const tagged = sets.reduce((a, r) => a + r.students.filter(s => s.tags.length).length, 0);
+  $('#impTags').textContent = tagged ? tagged + ' students have IEP / 504 / ENL or other tags.' : 'No IEP / 504 / ENL information was found, so you can add it by clicking a desk.';
+  const cl = $('#impClasses'); cl.textContent = ''; cl.classList.toggle('hidden', !multi);
+  if (multi) imp.infos.forEach((info, k) => {
+    const lab = el('label', 'impclass'); const cb = el('input'); cb.type = 'checkbox'; cb.checked = imp.include[k];
+    cb.addEventListener('change', () => { imp.include[k] = cb.checked; renderImport(); });
+    lab.appendChild(cb);
+    lab.appendChild(el('span', null, (info.meta.name || ('Class ' + (k + 1))) + ' — ' + sets[k].students.length + ' students'));
+    cl.appendChild(lab);
+  });
+  $('#impSeatOpts').classList.toggle('hidden', !imp.infos.some(i => i.mode !== 'list'));
+  $('#impFrontWrap').classList.toggle('hidden', !imp.anyLayout || !imp.useSeats);
+  $$('#impFront button').forEach(b => b.classList.toggle('on', b.dataset.v === imp.front));
+  $$('#impHow button').forEach(b => b.classList.toggle('on', (b.dataset.v === 'seats') === imp.useSeats));
+  $('#impFrontNote').textContent = imp.frontKnown ? 'Found in the file. Change it if it is wrong.' : 'Seating chart printouts usually show the board at the bottom. Change it if yours is at the top.';
+  $('#impReplaceWrap').classList.toggle('hidden', multi);
+  const replaceTxt = cur().sample ? 'Replace the sample class with this one' : 'Replace the students in "' + cur().name + '" (otherwise it becomes a new class)';
+  $('#impReplaceWrap').lastChild.textContent = ' ' + replaceTxt;
+  const box = $('#impList'); box.textContent = '';
+  sets.forEach((r, k) => {
+    if (!imp.include[k]) return;
+    if (multi) box.appendChild(el('div', 'improw', '— ' + (imp.infos[k].meta.name || 'Class ' + (k + 1)) + ' —'));
+    r.students.forEach(s => {
+      const li = el('div', 'improw');
+      li.appendChild(el('b', null, (s.first + ' ' + s.last).trim()));
+      const extra = [s.group].concat(s.tags).concat(s.metric ? [s.metric] : []).filter(Boolean).join(' · ');
+      if (extra) li.appendChild(el('span', null, ' ' + extra));
+      if (s._seat && imp.useSeats) li.appendChild(el('span', 'seatref', 'Row ' + (s._seat[0] + 1) + ', seat ' + (s._seat[1] + 1)));
+      box.appendChild(li);
+    });
+  });
+  $('#impGo').textContent = multi ? 'Import ' + imp.include.filter(Boolean).length + ' classes' : 'Import';
+}
+function fillClass(c, info, r){
+  let seated = 0, unplaced = 0;
+  const m = info.meta || {};
+  if (m.course) c.course = m.course;
+  if (m.teacher) c.teacher = m.teacher;
+  if (m.term) c.term = m.term;
+  if (imp.useSeats && info.mode !== 'list' && r.rows && r.cols){
+    const rows = Math.max(MIN_DIM, Math.min(MAX_DIM, r.rows)), cols = Math.max(MIN_DIM, Math.min(MAX_DIM, r.cols));
+    c.grid = emptyGrid(rows, cols); c.rows = rows; c.cols = cols;
+    for (const s0 of r.students){
+      const s = newStudent(s0), pos = s0._seat;
+      if (pos && pos[0] < rows && pos[1] < cols && c.grid[pos[0]][pos[1]].type !== 'student'){ c.grid[pos[0]][pos[1]] = { type:'student', s }; seated++; }
+      else { c.unplaced.push(s); unplaced++; }
+    }
+  } else {
+    for (const s0 of r.students){
+      const s = newStudent(s0); const seat = firstEmptySeat(c);
+      if (seat){ c.grid[seat[0]][seat[1]] = { type:'student', s }; seated++; } else { c.unplaced.push(s); unplaced++; }
+    }
+  }
+  c.sample = false;
+  return unplaced;
+}
+function applyImport(){
+  const multi = imp.infos.length > 1;
+  const base = imp.fileName.replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ').trim() || 'Imported class';
+  let made = 0, unplaced = 0, students = 0;
+  const wasSample = cur().sample ? cur().id : null;
+  imp.infos.forEach((info, k) => {
+    if (!imp.include[k]) return;
+    const r = infoStudents(info, imp.front); students += r.students.length;
+    let c;
+    if (!multi && ($('#impReplace').checked || wasSample)){ c = cur(); clearRosterOf(c); if (info.meta && info.meta.name && (wasSample || c.name === 'New Class')) c.name = info.meta.name; }
+    else {
+      c = defaultClass((info.meta && info.meta.name) || (multi ? base + ' ' + (k + 1) : base));
+      const prev = cur(); if (!prev.sample){ c.teacher = prev.teacher; c.term = prev.term; }
+      addClass(c);
+    }
+    unplaced += fillClass(c, info, r); made++;
+  });
+  if (multi && wasSample && made){ delete state.classes[wasSample]; state.order = state.order.filter(id => id !== wasSample); }
+  $('#impModal').classList.remove('open'); imp = null;
+  toast((multi ? 'Imported ' + made + ' classes, ' : 'Imported ') + students + ' students' + (unplaced ? ' (' + unplaced + ' in Unplaced)' : '') + '.');
+  commit();
+}
+$('#importBtn').addEventListener('click', () => $('#importIn').click());
+$('#importBtn2').addEventListener('click', () => $('#importIn').click());
+$('#importIn').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) startImport(f); });
+$('#impFront').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; imp.front = b.dataset.v; renderImport(); });
+$('#impHow').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; imp.useSeats = b.dataset.v === 'seats'; renderImport(); });
+$('#impCancel').addEventListener('click', () => { $('#impModal').classList.remove('open'); imp = null; });
+$('#impGo').addEventListener('click', applyImport);
+$('#impModal').addEventListener('keydown', e => { if (e.key === 'Escape'){ $('#impModal').classList.remove('open'); imp = null; } });
+// drop a file anywhere on the page
+window.addEventListener('dragover', e => { if (e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files')){ e.preventDefault(); document.body.classList.add('filedrag'); } });
+window.addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('filedrag'); });
+window.addEventListener('drop', e => {
+  if (!e.dataTransfer || !e.dataTransfer.files || !e.dataTransfer.files.length) return;
+  e.preventDefault(); document.body.classList.remove('filedrag');
+  startImport(e.dataTransfer.files[0]);
 });
 
 /* ============================ Misc ============================ */

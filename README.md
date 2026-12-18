@@ -10,7 +10,7 @@ A printable, one-page classroom seating chart with student cards, paper daily-tr
 
 ## Using it
 1. Open the page. A sample class of fictional students is shown; click **Clear Roster** to start fresh.
-2. Click **Paste roster…** and paste one student per line (`Maya Lin, Grp 1, IEP ENL, Rdg: 78`).
+2. Click **Import class list…** (or drag a file onto the page): Jupiter-style seating chart PDFs (one class per page, several classes at once), Excel (.xlsx), Word (.docx), CSV or text. Seating layouts are seated automatically; IEP / 504 / ENL columns or notes become tags. Or click **Paste roster…** and paste one student per line.
 3. Drag students between desks, click a desk to edit it, or set desks to **LOG** for the assignment log.
 4. Click **Print / Save as PDF**. The chart always fits on one page (US Letter).
 
