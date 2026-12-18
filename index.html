@@ -8,7 +8,7 @@
   Seat Monster v0.1 — single-file, offline seating chart.
   Privacy: this file makes ZERO network requests. No fonts, icons, scripts or
   analytics are loaded from anywhere. Student data lives only in this browser's
-  localStorage (key: seating_chart_v1) and in backup files the teacher saves.
+  localStorage (key: seating_chart_v1) and in "freeze" files the teacher chooses to download.
 -->
 <link rel="icon" id="favicon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M7 8 L9.5 2 L13 7Z M19 7 L22.5 2 L25 8Z' fill='%232563eb'/><rect x='3' y='6' width='26' height='23' rx='8' fill='%232563eb'/><circle cx='11.5' cy='15' r='3.6' fill='%23fff'/><circle cx='20.5' cy='15' r='3.6' fill='%23fff'/><circle cx='12.2' cy='15.6' r='1.7' fill='%230f172a'/><circle cx='21.2' cy='15.6' r='1.7' fill='%230f172a'/><path d='M9 22 H23' stroke='%23fff' stroke-width='1.6' stroke-linecap='round'/><path d='M11.5 22 l1.5 2.6 1.5-2.6Z M17.5 22 l1.5 2.6 1.5-2.6Z' fill='%23fff'/></svg>">
 <style id="pageStyle">@page { size: letter landscape; margin: 0.25in; }</style>
@@ -174,7 +174,7 @@ td:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
       <span id="brandMark" class="brand-mark" aria-hidden="true"><svg width="30" height="30" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><path d="M7 8 L9.5 2 L13 7Z M19 7 L22.5 2 L25 8Z" fill="#2563eb"/><rect x="3" y="6" width="26" height="23" rx="8" fill="#2563eb"/><circle cx="11.5" cy="15" r="3.6" fill="#fff"/><circle cx="20.5" cy="15" r="3.6" fill="#fff"/><circle cx="12.2" cy="15.6" r="1.7" fill="#0f172a"/><circle cx="21.2" cy="15.6" r="1.7" fill="#0f172a"/><path d="M9 22 H23" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/><path d="M11.5 22 l1.5 2.6 1.5-2.6Z M17.5 22 l1.5 2.6 1.5-2.6Z" fill="#fff"/></svg></span>
       Seat Monster
     </h1>
-    <p class="tip">Data stays strictly on this device. Use Backup to save a copy to Google Drive.</p>
+    <p class="tip">Everything stays in this browser on this computer. Nothing is sent anywhere.</p>
     <button class="btn primary big" id="printBtn2" style="width:100%">Print / Save as PDF</button>
 
     <div id="sampleNote" class="sample-note hidden">
@@ -244,12 +244,12 @@ td:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
     </details>
 
     <details class="sec">
-      <summary>Export / Backup</summary>
-      <p class="tip">Your work saves automatically in this browser. A backup file lets you move to another computer or keep a copy in your DOE Google Drive.</p>
+      <summary>Freeze / Thaw</summary>
+      <p class="tip">Your chart stays frozen in this browser automatically, so it is still here next time. You only need a freeze file to move a chart to another computer: <b>freeze</b> downloads a file, and <b>thaw</b> opens it on the other computer. Keep that file wherever your school allows student information, such as your DOE Google Drive.</p>
       <div class="btns">
-        <button class="btn" id="saveBackup">Save backup (this class)</button>
-        <button class="btn" id="saveAll">Save backup (all classes)</button>
-        <button class="btn" id="loadBackup">Load backup file…</button>
+        <button class="btn" id="saveBackup">Freeze this class to a file</button>
+        <button class="btn" id="saveAll">Freeze all classes to a file</button>
+        <button class="btn" id="loadBackup">Thaw a freeze file…</button>
       </div>
       <input type="file" id="fileIn" accept=".json,application/json" class="hidden">
     </details>
@@ -267,7 +267,7 @@ td:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
       <button class="btn" id="dupClass">Duplicate</button>
       <button class="btn danger" id="delClass">Delete</button>
       <span class="spacer"></span>
-      <span class="saved" id="savedBadge">Not saved yet</span>
+      <span class="saved" id="savedBadge">Not frozen yet</span>
       <button class="btn primary" id="printBtn">Print / Save as PDF</button>
     </div>
     <div class="stage" id="stage">
@@ -396,7 +396,7 @@ const StorageAdapter = {
     let list = null;
     if (d && Array.isArray(d.classes)) list = d.classes;
     else if (d && d.grid) list = [d];
-    if (!list || !list.length) throw new Error('This file is not a Seat Monster backup.');
+    if (!list || !list.length) throw new Error('This is not a Seat Monster freeze file.');
     return list.map(normalizeClass);
   }
 };
@@ -515,7 +515,7 @@ function save(){
   saveTimer = setTimeout(() => {
     const ok = StorageAdapter.save(state);
     const t = new Date().toLocaleTimeString([], {hour:'numeric', minute:'2-digit'});
-    $('#savedBadge').textContent = ok ? 'Saved locally ' + t : 'Could not save! Use Backup.';
+    $('#savedBadge').textContent = ok ? 'Frozen in this browser ' + t : 'Could not freeze in this browser. Freeze to a file instead.';
   }, 250);
 }
 function commit(){ save(); renderSheet(); renderSidebar(); }
@@ -1068,7 +1068,7 @@ $('#dupClass').addEventListener('click', () => {
 });
 $('#delClass').addEventListener('click', () => {
   const c = cur();
-  if (!confirm('Delete the class "' + c.name + '" and all its students? Tip: Save a backup first.')) return;
+  if (!confirm('Delete the class "' + c.name + '" and all its students? Tip: freeze it to a file first.')) return;
   delete state.classes[c.id]; state.order = state.order.filter(id => id !== c.id);
   if (!state.order.length){ const n = defaultClass('Period 1'); addClass(n); }
   state.currentId = state.order[0]; commit();
@@ -1083,8 +1083,8 @@ function download(filename, text){
 }
 const today = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0'); };
 const safeName = s => s.replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '_') || 'Class';
-$('#saveBackup').addEventListener('click', () => download(safeName(cur().name) + '_' + today() + '.json', StorageAdapter.exportJSON([cur()])));
-$('#saveAll').addEventListener('click', () => download('All_Classes_' + today() + '.json', StorageAdapter.exportJSON(state.order.map(id => state.classes[id]))));
+$('#saveBackup').addEventListener('click', () => download('SeatMonster_' + safeName(cur().name) + '_' + today() + '.json', StorageAdapter.exportJSON([cur()])));
+$('#saveAll').addEventListener('click', () => download('SeatMonster_All_Classes_' + today() + '.json', StorageAdapter.exportJSON(state.order.map(id => state.classes[id]))));
 $('#loadBackup').addEventListener('click', () => $('#fileIn').click());
 $('#fileIn').addEventListener('change', e => {
   const f = e.target.files[0]; e.target.value = '';
@@ -1095,11 +1095,11 @@ $('#fileIn').addEventListener('change', e => {
     try { list = StorageAdapter.importJSON(String(rd.result)); }
     catch(err){ alert('Could not load that file. ' + (err && err.message ? err.message : '')); return; }
     const names = list.map(c => '• ' + c.name + ' (' + allStudents(c).length + ' students)' + (state.classes[c.id] ? ' — will REPLACE your current copy' : '')).join('\n');
-    if (!confirm('Load ' + list.length + ' class(es) from this backup?\n\n' + names)) return;
+    if (!confirm('Thaw ' + list.length + ' class(es) from this file?\n\n' + names)) return;
     for (const c of list){
       if (state.classes[c.id]) state.classes[c.id] = c; else state.order.push(c.id), state.classes[c.id] = c;
     }
-    state.currentId = list[0].id; commit(); toast('Backup loaded.');
+    state.currentId = list[0].id; commit(); toast('Thawed. Your classes are back.');
   };
   rd.readAsText(f);
 });
@@ -1118,7 +1118,7 @@ if (LOGO_SRC){
 }
 state = loadState();
 renderAll();
-if (StorageAdapter.load()) $('#savedBadge').textContent = 'Saved locally';
+if (StorageAdapter.load()) $('#savedBadge').textContent = 'Frozen in this browser';
 </script>
 </body>
 </html>

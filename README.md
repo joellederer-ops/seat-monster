@@ -5,7 +5,7 @@
 A printable, one-page classroom seating chart with student cards, paper daily-tracking boxes and an assignment log.
 
 - **One file:** everything is in `index.html` (plain HTML, CSS and JavaScript). No build step, no frameworks.
-- **Private by design:** the page makes no network requests and loads no outside fonts, icons or scripts. Student information is saved only in the teacher's own browser (`localStorage`, key `seating_chart_v1`) and in backup files the teacher chooses to save.
+- **Private by design:** the page makes no network requests and loads no outside fonts, icons or scripts. Student information is saved only in the teacher's own browser (`localStorage`, key `seating_chart_v1`) and in "freeze" files the teacher chooses to download (Freeze / Thaw, for moving to another computer).
 - **Works offline:** download `index.html` and double-click it, or use the GitHub Pages site.
 
 ## Using it
