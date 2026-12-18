@@ -207,6 +207,17 @@ body.filedrag .stage{outline:3px dashed var(--accent);outline-offset:-10px}
 body.panel-hidden .stage-copy{display:flex}
 /* Restore data printed invisibly on the page (see "PDF restore" in the script) */
 .pdfdata{display:none}
+.sh-notes{flex:0 0 auto;font-size:9.5pt;line-height:1.25;border:1.5px solid #000;border-radius:3px;padding:3px 6px;margin:0 0 4px;white-space:pre-wrap;overflow:hidden;max-height:0.62in}
+.sh-notes b{margin-right:4px}
+#printBatch{display:none}
+.rules-list{display:flex;flex-wrap:wrap;gap:5px;margin:4px 0}
+.rules-list .chip{cursor:default}
+.rules-list .chip button{border:0;background:none;padding:0 0 0 4px;color:var(--muted);cursor:pointer}
+.hist{list-style:none;margin:6px 0;padding:0}
+.hist li{display:flex;align-items:center;gap:6px;padding:4px 0;border-bottom:1px solid var(--faint);font-size:13px}
+.hist li span{flex:1;min-width:0}
+.hist li small{color:var(--muted);display:block}
+.hist li button{padding:3px 8px;font-size:12px}
 
 /* ---------- Print: exactly one page ---------- */
 @media print{
@@ -223,9 +234,17 @@ body.panel-hidden .stage-copy{display:flex}
   .pdfdata{display:block;position:absolute;left:0;right:0;bottom:0;color:#fff;font-size:1px;line-height:1.1;
     word-break:break-all;overflow-wrap:anywhere;pointer-events:none;font-family:Arial,Helvetica,sans-serif}
   .pdfdata a{color:#fff;text-decoration:none}
+  body.batch-print .holder{display:none!important}
+  body.batch-print #printBatch{display:block}
+  #printBatch .sheet{position:relative;transform:none!important;box-shadow:none;margin:0;break-after:page;page-break-after:always}
+  #printBatch .sheet:last-child{break-after:auto;page-break-after:auto}
+  #printBatch .sheet.pg-l{page:smland;width:10.5in!important;height:7.95in!important}
+  #printBatch .sheet.pg-p{page:smport;width:8in!important;height:10.45in!important}
   [contenteditable]:hover,[contenteditable]:focus{background:none}
   *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
+@page smland{size:letter landscape;margin:0.25in}
+@page smport{size:letter portrait;margin:0.25in}
 </style>
 </head>
 <body>
@@ -320,6 +339,13 @@ body.panel-hidden .stage-copy{display:flex}
     </details>
 
     <details class="sec">
+      <summary>Saved seatings</summary>
+      <p class="tip">Save the way students are seated now so you can go back to it later. Auto-arrange also saves the old seating for you first.</p>
+      <div class="btns"><button class="btn" id="saveSeating">Save this seating…</button></div>
+      <ul class="hist" id="histList"></ul>
+    </details>
+
+    <details class="sec">
       <summary>Backup files</summary>
       <p class="tip">Your chart is saved locally in this browser automatically, so it is still here next time. You only need a backup file to move a chart to another computer: <b>download</b> a backup file here, then <b>open</b> it on the other computer. Keep that file wherever your school allows student information, such as your DOE Google Drive.</p>
       <div class="btns">
@@ -370,6 +396,7 @@ body.panel-hidden .stage-copy{display:flex}
             </div>
             <div class="sh-legend" id="legend"></div>
           </div>
+          <div class="sh-notes hidden" id="shNotes"></div>
           <div class="sh-room front-bottom" id="room">
             <div class="sh-grid" id="grid"></div>
             <div class="sh-banner" id="banner" contenteditable="true" spellcheck="false" data-f="banner"></div>
@@ -379,6 +406,7 @@ body.panel-hidden .stage-copy{display:flex}
           <div class="pdfdata" id="pdfData" aria-hidden="true"><a id="pdfLink" href="#">.</a> <span id="pdfText"></span></div>
         </div>
       </div>
+      <div id="printBatch" aria-hidden="true"></div>
     </div>
   </main>
 </div>
@@ -407,6 +435,12 @@ body.panel-hidden .stage-copy{display:flex}
         </div>
       </div>
       <div class="field"><label for="ed_custom">Other tags (comma separated)</label><input type="text" id="ed_custom" placeholder="Glasses, Lefty" autocomplete="off"></div>
+      <div class="field"><span class="lbl">Seating rules (used by Auto-arrange, never printed)</span>
+        <label class="check" style="margin:2px 0"><input type="checkbox" id="ed_front"> Needs a front-row seat</label>
+        <div class="lbl" style="margin-top:4px">Keep apart from</div>
+        <div class="rules-list" id="edApart"></div>
+        <select id="edApartAdd" style="border:1px solid var(--soft);border-radius:6px;padding:5px 8px;background:#fff;max-width:100%"></select>
+      </div>
     </div>
     <div class="err" id="edErr"></div>
     <div class="foot">
@@ -488,7 +522,34 @@ body.panel-hidden .stage-copy{display:flex}
       <button class="btn" data-sort="front">IEP / 504 / ENL students first (front rows)</button>
       <button class="btn" data-sort="random">Mix it up (random)</button>
     </div>
+    <label class="check"><input type="checkbox" id="arRules" checked> <span id="arRulesTxt">Follow seating rules</span></label>
+    <label class="check"><input type="checkbox" id="arNew"> Give everyone new neighbors (not the ones they sit next to now or in saved seatings)</label>
     <div class="foot"><span></span><button class="btn" id="arCancel">Cancel</button></div>
+  </div>
+</div>
+
+<!-- Print -->
+<div class="modal" id="printModal" role="dialog" aria-modal="true" aria-labelledby="prTitle">
+  <div class="dlg" style="width:min(480px,100%)">
+    <h2 id="prTitle">Print</h2>
+    <div class="field" id="prWhichWrap"><span class="lbl">What to print</span>
+      <div class="seg" id="prWhich"><button data-v="one">This class</button><button data-v="all" id="prAllBtn">All classes</button></div>
+    </div>
+    <div class="field"><span class="lbl">Copy</span>
+      <div class="seg" id="prCopy"><button data-v="teacher">Teacher copy</button><button data-v="sub">Substitute copy</button></div>
+    </div>
+    <div id="prSub" class="hidden">
+      <p class="tip">The substitute copy shows names only. It leaves off IEP / 504 / ENL and all other tags, reading / math levels and seating rules, and it carries no hidden chart data.</p>
+      <label class="check"><input type="checkbox" id="prGroups"> Show group / pod labels</label>
+      <div class="field"><label for="prNotes">Notes for the substitute (printed at the top of this class's chart)</label>
+        <textarea id="prNotes" rows="3" maxlength="300" placeholder="Lesson plans are on my desk. Attendance by 9:00."></textarea>
+        <span class="tip" style="margin:2px 0 0">Do not write anything confidential here, such as health, IEP or family details.</span>
+      </div>
+    </div>
+    <p class="tip" id="prInfo"></p>
+    <div class="foot"><span></span>
+      <div class="btns" style="margin:0"><button class="btn" id="prCancel">Cancel</button><button class="btn primary" id="prGo">Print / Save as PDF</button></div>
+    </div>
   </div>
 </div>
 
@@ -501,7 +562,8 @@ body.panel-hidden .stage-copy{display:flex}
       <li><b>Arrange seats:</b> drag a student onto another desk to swap, or click a student and choose <b>Move…</b>. <b>Auto-arrange</b> fills the room for you.</li>
       <li><b>Edit a student:</b> click their desk to change names, group, IEP / 504 / ENL tags or reading / math level.</li>
       <li><b>Room:</b> set rows, columns, where the board is, and doors under <b>Room layout</b>. You can also drag the board banner and doors on the chart.</li>
-      <li><b>Print</b> with the blue button. The chart always fits on one page.</li>
+      <li><b>Print</b> with the blue button. Each chart fits on one page. You can print every class at once, or a substitute copy with names only.</li>
+      <li><b>Seating rules:</b> click a student to mark "needs a front-row seat" or "keep apart from" a classmate. Auto-arrange follows them. <b>Saved seatings</b> lets you go back to an earlier arrangement.</li>
       <li><b>Made a mistake?</b> Click <b>↶ Undo</b> or press Ctrl+Z (Cmd+Z on a Mac).</li>
     </ol>
     <p class="tip">Everything is saved locally in this browser. Download a backup file (left panel, Backup files) to move to another computer.</p>
@@ -566,7 +628,7 @@ const StorageAdapter = {
 };
 
 /* ============================ Model ============================ */
-const MIN_DIM = 3, MAX_DIM = 10;
+const MIN_DIM = 3, MAX_DIM = 10, HIST_MAX = 12;
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
 const clampDim = n => Math.max(MIN_DIM, Math.min(MAX_DIM, Math.round(Number(n) || 0)));
 const str = (v, max = 120) => (v == null ? '' : String(v)).slice(0, max);
@@ -575,7 +637,7 @@ function blankCell(){ return { type:'blank' }; }
 function newStudent(p = {}){
   return { id: str(p.id, 40) || uid(), first: str(p.first, 60), last: str(p.last, 60), group: str(p.group, 30),
            tags: Array.isArray(p.tags) ? p.tags.map(t => str(t, 30)).filter(Boolean).slice(0, 12) : [],
-           metric: str(p.metric, 60) };
+           metric: str(p.metric, 60), front: !!p.front };
 }
 function emptyGrid(rows, cols){ return Array.from({length:rows}, () => Array.from({length:cols}, blankCell)); }
 
@@ -588,7 +650,10 @@ function defaultClass(name){
     show: { group:true, tags:true, metric:true, daily:true, log:true },
     cycleLen: 5, dayPattern: 'all', customDays: '', double: false, periodA: 'Mini-Lesson', periodB: 'Workshop',
     grid: emptyGrid(7, 6),   // grid[0] is Row 1 (front of room)
-    unplaced: []
+    unplaced: [],
+    apart: [],      // [[studentId, studentId]] pairs Auto-arrange keeps apart (never printed)
+    history: [],    // saved seatings, newest first: {id, name, date, rows, cols, cells:[[id | 'L' | 0]]}
+    subNotes: '', subGroups: false
   };
 }
 
@@ -653,6 +718,17 @@ function normalizeClass(raw){
   g.forEach((row, r) => Array.isArray(row) && row.forEach((cell, col) => {
     if ((r >= c.rows || col >= c.cols) && cell && cell.type === 'student' && cell.s) c.unplaced.push(newStudent(cell.s));
   }));
+  const ids = new Set(allStudents(c).map(x => x.id));
+  c.apart = Array.isArray(raw.apart) ? raw.apart.filter(a => Array.isArray(a) && a.length === 2 && a[0] !== a[1] && ids.has(String(a[0])) && ids.has(String(a[1])))
+    .map(a => [String(a[0]), String(a[1])]).slice(0, 400) : [];
+  c.history = Array.isArray(raw.history) ? raw.history.filter(h => h && Array.isArray(h.cells)).slice(0, HIST_MAX).map(h => ({
+    id: str(h.id, 40) || uid(), name: str(h.name, 60) || 'Seating', date: str(h.date, 20),
+    rows: clampDim(h.rows), cols: clampDim(h.cols),
+    cells: Array.from({ length: clampDim(h.rows) }, (_, r) => Array.from({ length: clampDim(h.cols) }, (_, col) => {
+      const v = h.cells[r] && h.cells[r][col]; return v === 'L' ? 'L' : (typeof v === 'string' && v ? str(v, 40) : 0);
+    }))
+  })) : [];
+  c.subNotes = str(raw.subNotes, 300); c.subGroups = !!raw.subGroups;
   return c;
 }
 
@@ -850,6 +926,9 @@ function renderSheet(){
     const f = n.dataset.f;
     n.textContent = f === 'weekOf' ? (c.weekOf || '______________') : c[f];
   });
+  const notes = $('#shNotes'); notes.textContent = '';
+  notes.classList.toggle('hidden', !c._notes);
+  if (c._notes){ notes.appendChild(el('b', null, 'Notes:')); notes.appendChild(document.createTextNode(c._notes)); }
   const legend = $('#legend'); legend.textContent = '';
   if (c.show.daily && c.double){
     legend.textContent = 'Day boxes — top: ' + (c.periodA || 'Period A') + ' · bottom: ' + (c.periodB || 'Period B');
@@ -932,6 +1011,7 @@ function fitSheet(){
 
 function renderSidebar(){
   const c = cur();
+  renderHistory();
   const setVal = (id, v) => { const n = $(id); if (document.activeElement !== n) n.value = v; };
   setVal('#f_course', c.course); setVal('#f_titleSuffix', c.titleSuffix); setVal('#f_teacher', c.teacher); setVal('#f_term', c.term);
   setVal('#f_week', c.weekOf); setVal('#f_banner', c.banner);
@@ -1069,6 +1149,10 @@ function openEditor(target){
   const std = ['IEP','504','ENL'];
   $$('.ed_tag').forEach(cb => cb.checked = !!(s && s.tags.includes(cb.value)));
   $('#ed_custom').value = s ? s.tags.filter(t => !std.includes(t)).join(', ') : '';
+  $('#ed_front').checked = !!(s && s.front);
+  ed.sid = s ? s.id : null;
+  ed.apart = new Set(s ? c.apart.filter(a => a.includes(s.id)).map(a => a[0] === s.id ? a[1] : a[0]) : []);
+  renderEdApart();
   $('#edErr').textContent = '';
   $('#edStateWrap').classList.toggle('hidden', target.kind !== 'seat');
   $('#edUnplace').classList.toggle('hidden', !(target.kind === 'seat' && s));
@@ -1079,6 +1163,29 @@ function openEditor(target){
   $('#editModal').classList.add('open');
   setTimeout(() => { if (ed) (ed.state === 'student' ? $('#ed_first') : $('#edState button.on') || $('#edSave')).focus(); }, 30);
 }
+function renderEdApart(){
+  const c = cur(), byId = {};
+  allStudents(c).forEach(x => byId[x.id] = x);
+  const box = $('#edApart'); box.textContent = '';
+  for (const id of ed.apart){
+    if (!byId[id]) continue;
+    const chip = el('span', 'chip', fullName(byId[id]));
+    const x = el('button', null, '×'); x.type = 'button'; x.title = 'Remove this rule'; x.setAttribute('aria-label', 'Stop keeping apart from ' + fullName(byId[id]));
+    x.addEventListener('click', () => { ed.apart.delete(id); renderEdApart(); });
+    chip.appendChild(x); box.appendChild(chip);
+  }
+  if (!box.children.length) box.appendChild(el('span', 'tip', 'No one.'));
+  const sel = $('#edApartAdd'); sel.textContent = '';
+  sel.appendChild(el('option', null, '+ Add a classmate to keep apart…')).value = '';
+  allStudents(c).filter(x => x.id !== ed.sid && !ed.apart.has(x.id))
+    .sort((a, b) => (a.last + a.first).localeCompare(b.last + b.first))
+    .forEach(x => { const o = el('option', null, fullName(x)); o.value = x.id; sel.appendChild(o); });
+}
+$('#edApartAdd').addEventListener('change', e => { if (e.target.value){ ed.apart.add(e.target.value); renderEdApart(); } });
+function setApart(c, id, others){
+  c.apart = c.apart.filter(a => !a.includes(id));
+  for (const o of others) if (o !== id) c.apart.push([id, o]);
+}
 function syncEdState(){
   $$('#edState button').forEach(b => b.classList.toggle('on', b.dataset.v === ed.state));
   $('#edStudentFields').classList.toggle('hidden', ed.state !== 'student');
@@ -1088,7 +1195,7 @@ function readStudentForm(base){
   const std = $$('.ed_tag').filter(cb => cb.checked).map(cb => cb.value);
   const custom = $('#ed_custom').value.split(',').map(t => t.trim()).filter(Boolean);
   return newStudent({ id: base && base.id, first: $('#ed_first').value.trim(), last: $('#ed_last').value.trim(),
-    group: $('#ed_group').value.trim(), metric: $('#ed_metric').value.trim(), tags: std.concat(custom) });
+    group: $('#ed_group').value.trim(), metric: $('#ed_metric').value.trim(), tags: std.concat(custom), front: $('#ed_front').checked });
 }
 $('#edState').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; ed.state = b.dataset.v; syncEdState(); });
 $('#edCancel').addEventListener('click', closeEditor);
@@ -1119,8 +1226,19 @@ $('#edSave').addEventListener('click', () => {
     const seat = firstEmptySeat(c);
     if (seat) c.grid[seat[0]][seat[1]] = { type:'student', s }; else { c.unplaced.push(s); toast('No empty desks, so they went to "Students without a desk".'); }
   }
+  const saved = allStudents(c).find(x => x.id === ed.sid) || (ed.kind === 'new' || (ed.kind === 'seat' && !ed.wasStudent) ? lastAdded(c, ed) : null);
+  if (saved) setApart(c, saved.id, ed.apart);
+  pruneRules(c);
   closeEditor(); commit();
 });
+function lastAdded(c, e){
+  if (e.kind === 'seat'){ const cell = c.grid[e.r][e.c]; return cell.type === 'student' ? cell.s : null; }
+  const all = allStudents(c); return all.find(x => x.first === $('#ed_first').value.trim() && x.last === $('#ed_last').value.trim()) || null;
+}
+function pruneRules(c){
+  const ids = new Set(allStudents(c).map(x => x.id));
+  c.apart = c.apart.filter(a => ids.has(a[0]) && ids.has(a[1]));
+}
 $('#edUnplace').addEventListener('click', () => {
   const c = cur(), cell = c.grid[ed.r][ed.c];
   c.unplaced.push(readStudentForm(cell.s)); c.grid[ed.r][ed.c] = blankCell();
@@ -1280,7 +1398,10 @@ async function renameClass(){
 function dupClass(){
   const copy = normalizeClass(JSON.parse(JSON.stringify(cur())));
   copy.id = uid(); copy.name = cur().name + ' (copy)';
-  allStudents(copy).forEach(s => s.id = uid());
+  const map = {};
+  allStudents(copy).forEach(s => { const n = uid(); map[s.id] = n; s.id = n; });
+  copy.apart = copy.apart.map(a => [map[a[0]], map[a[1]]]);
+  copy.history.forEach(h => h.cells = h.cells.map(row => row.map(v => map[v] || v)));
   addClass(copy); commit(); toast('Duplicated. You are now editing the copy.', true);
 }
 async function delClass(){
@@ -1380,14 +1501,15 @@ function updatePdfData(){
   $('#pdfLink').setAttribute('href', 'seatmonster:' + code);
   $('#pdfText').textContent = code;
 }
-function findPdfCode(text){
-  const re = /SM1\.([A-Za-z0-9_-]+)\.([0-9a-f]{8})/g; let m;
+function findPdfCodes(text){
+  const re = /SM1\.([A-Za-z0-9_-]+)\.([0-9a-f]{8})/g; let m; const seen = new Set(), out = [];
   while ((m = re.exec(text))){
-    if (fnv32(m[1]) !== m[2]) continue;
-    try { return JSON.parse(b64urlDecode(m[1])); } catch(e){}
+    if (fnv32(m[1]) !== m[2] || seen.has(m[2])) continue;
+    try { out.push(JSON.parse(b64urlDecode(m[1]))); seen.add(m[2]); } catch(e){}
   }
-  return null;
+  return out;
 }
+function findPdfCode(text){ return findPdfCodes(text)[0] || null; }
 
 // --- a small, forgiving PDF reader (just enough to find our text) ---
 async function inflate(bytes, fmt){
@@ -1899,8 +2021,8 @@ function pdfLayoutFromPage(page){
   return { kind:'layout', grid, frontHint, meta, source:'seating chart PDF' };
 }
 async function readPdfImport(bytes){
-  const own = findPdfCode(latin1(bytes).replace(/\\\r?\n/g, ''));
-  if (own) return { kind:'seatmonster', data: own };
+  const own = findPdfCodes(latin1(bytes).replace(/\\\r?\n/g, ''));
+  if (own.length) return { kind:'seatmonster', data: own };
   const { objs } = await readPdfObjects(bytes);
   const phrases = pdfPhrases(pdfItems(objs));
   if (!phrases.length) throw new Error('No text found in this PDF. If it is a scanned picture, print or export it from the original program instead.');
@@ -2072,9 +2194,13 @@ async function startImport(file){
   try { res = await readImportFile(file); }
   catch(err){ tell('Could not read "' + file.name + '"', err && err.message ? err.message : ''); return; }
   if (res.kind === 'seatmonster'){
-    const c = normalizeClass(res.data); c.id = uid();
-    if (!(await ask({ title:'Rebuild this chart?', message:'This PDF was printed from Seat Monster. "' + c.name + '" (' + allStudents(c).length + ' students) will come back as a new class called "' + c.name + ' (from PDF)".', ok:'Rebuild' }))) return;
-    c.name += ' (from PDF)'; addClass(c); commit(); toast('Chart rebuilt from the PDF.', true); return;
+    const list = [].concat(res.data).map(d => { const c = normalizeClass(d); c.id = uid(); return c; });
+    const msg = list.length === 1
+      ? 'This PDF was printed from Seat Monster. "' + list[0].name + '" (' + allStudents(list[0]).length + ' students) will come back as a new class called "' + list[0].name + ' (from PDF)".'
+      : 'This PDF was printed from Seat Monster. These classes will come back as new classes:\n' + list.map(c => '• ' + c.name + ' (' + allStudents(c).length + ' students)').join('\n');
+    if (!(await ask({ title: list.length === 1 ? 'Rebuild this chart?' : 'Rebuild ' + list.length + ' charts?', message: msg, ok:'Rebuild' }))) return;
+    list.forEach(c => { c.name += ' (from PDF)'; addClass(c); });
+    commit(); toast(list.length === 1 ? 'Chart rebuilt from the PDF.' : list.length + ' charts rebuilt from the PDF.', true); return;
   }
   const infos = (res.kind === 'multi' ? res.classes : [res]).map(toInfo).filter(Boolean)
     .filter(info => infoStudents(info, 'top').students.length);
@@ -2346,9 +2472,83 @@ drawer.addEventListener('click', e => {
 
 /* ============================ Auto-arrange ============================ */
 $('#arrangeBtn').addEventListener('click', () => {
-  if (!allStudents(cur()).length){ toast('Import or add students first.'); return; }
+  const c = cur();
+  if (!allStudents(c).length){ toast('Import or add students first.'); return; }
+  pruneRules(c);
+  const nf = allStudents(c).filter(x => x.front).length, na = c.apart.length;
+  $('#arRulesTxt').textContent = (nf || na)
+    ? 'Follow seating rules (' + [nf ? nf + ' front-row' : '', na ? na + ' keep-apart' : ''].filter(Boolean).join(', ') + ')'
+    : 'Follow seating rules (none set yet: click a student to add one)';
+  $('#arRules').disabled = !(nf || na);
   $('#arrangeModal').classList.add('open');
 });
+/* Seat `list` (already in the wanted order) into the empty desks, then swap students around
+   to meet the rules: front-row seats, keep-apart pairs, and (optionally) new neighbors. */
+function neighborKey(a, b){ return a < b ? a + '|' + b : b + '|' + a; }
+function seatingPairs(cells){   // side-by-side and front/back neighbors in a grid of ids
+  const out = new Set();
+  for (let r = 0; r < cells.length; r++) for (let col = 0; col < cells[r].length; col++){
+    const a = cells[r][col]; if (!a || a === 'L') continue;
+    for (const [dr, dc] of [[0,1],[1,0]]){
+      const b = cells[r + dr] && cells[r + dr][col + dc];
+      if (b && b !== 'L') out.add(neighborKey(a, b));
+    }
+  }
+  return out;
+}
+function cellsOf(c){ return c.grid.map(row => row.map(cell => cell.type === 'student' ? cell.s.id : cell.type === 'log' ? 'L' : 0)); }
+function placeWithRules(c, list, useRules, freshNeighbors){
+  const seats = [];
+  for (let r = 0; r < c.rows; r++) for (let col = 0; col < c.cols; col++) if (c.grid[r][col].type === 'blank') seats.push([r, col]);
+  const n = Math.max(seats.length, list.length);
+  const pos = list.map((_, i) => i);          // pos[student index] = slot; slots >= seats.length mean no desk
+  const at = Array.from({ length: n }, (_, i) => i < list.length ? i : -1);
+  const idx = {}; list.forEach((s, i) => idx[s.id] = i);
+  const apart = useRules ? c.apart.filter(a => a[0] in idx && a[1] in idx).map(a => [idx[a[0]], idx[a[1]]]) : [];
+  const avoid = new Set();
+  if (freshNeighbors){
+    seatingPairs(cellsOf(c._before || c)).forEach(k => avoid.add(k));
+    c.history.slice(0, 3).forEach(h => seatingPairs(h.cells).forEach(k => avoid.add(k)));
+  }
+  const avoidPairs = [];
+  if (avoid.size) for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) if (avoid.has(neighborKey(list[i].id, list[j].id))) avoidPairs.push([i, j]);
+  const front = useRules ? list.map((s, i) => s.front ? i : -1).filter(i => i >= 0) : [];
+  if (!apart.length && !avoidPairs.length && !front.length) return { seats, pos, broken:0 };
+  const seatOf = slot => slot < seats.length ? seats[slot] : null;
+  const near8 = (p, q) => p && q && Math.abs(p[0] - q[0]) <= 1 && Math.abs(p[1] - q[1]) <= 1;
+  const near4 = (p, q) => p && q && Math.abs(p[0] - q[0]) + Math.abs(p[1] - q[1]) === 1;
+  const minRow = seats.length ? Math.min(...seats.map(x => x[0])) : 0;
+  const frontCost = i => { const p = seatOf(pos[i]); return p ? (p[0] - minRow) * 30 : 400; };
+  const cost = () => {
+    let k = 0;
+    for (const [a, b] of apart) if (near8(seatOf(pos[a]), seatOf(pos[b]))) k += 100;
+    for (const [a, b] of avoidPairs) if (near4(seatOf(pos[a]), seatOf(pos[b]))) k += 10;
+    for (const i of front) k += frontCost(i);
+    for (let i = 0; i < list.length; i++) k += Math.abs(pos[i] - i) * 0.02;   // stay close to the chosen order
+    return k;
+  };
+  let best = cost();
+  for (let t = 0; t < 30000 && best >= 1; t++){
+    const a = Math.floor(Math.random() * n), b = Math.floor(Math.random() * n);
+    if (a === b || (at[a] < 0 && at[b] < 0)) continue;
+    const sa = at[a], sb = at[b];
+    at[a] = sb; at[b] = sa; if (sa >= 0) pos[sa] = b; if (sb >= 0) pos[sb] = a;
+    const k = cost();
+    if (k <= best) best = k;
+    else { at[a] = sa; at[b] = sb; if (sa >= 0) pos[sa] = a; if (sb >= 0) pos[sb] = b; }
+  }
+  let broken = 0;
+  for (const [a, b] of apart) if (near8(seatOf(pos[a]), seatOf(pos[b]))) broken++;
+  for (const i of front){ const p = seatOf(pos[i]); if (!p || p[0] !== minRow) broken++; }
+  return { seats, pos, broken };
+}
+function saveSeating(c, name){
+  if (!allStudents(c).length || !c.grid.some(row => row.some(cell => cell.type === 'student'))) return;
+  const cells = cellsOf(c);
+  if (c.history[0] && JSON.stringify(c.history[0].cells) === JSON.stringify(cells)) return;
+  c.history.unshift({ id: uid(), name: name.slice(0, 60), date: today(), rows: c.rows, cols: c.cols, cells });
+  c.history = c.history.slice(0, HIST_MAX);
+}
 $('#arCancel').addEventListener('click', () => $('#arrangeModal').classList.remove('open'));
 $('#arrangeModal').addEventListener('keydown', e => { if (e.key === 'Escape') $('#arrangeModal').classList.remove('open'); });
 $('#arrangeModal').addEventListener('click', e => {
@@ -2362,14 +2562,117 @@ $('#arrangeModal').addEventListener('click', e => {
     front: (a, b) => (b.tags.some(t => /^(IEP|504|ENL|ELL|ESL|ML|MLL)$/.test(t)) - a.tags.some(t => /^(IEP|504|ENL|ELL|ESL|ML|MLL)$/.test(t))) || ln(a).localeCompare(ln(b))
   }[b.dataset.sort];
   if (by) list.sort(by); else for (let i = list.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
+  pruneRules(c);
+  c._before = { grid: c.grid.map(row => row.slice()) };
+  saveSeating(c, 'Before auto-arrange');
   clearRosterOf(c);
-  for (const s of list){ const seat = firstEmptySeat(c); if (seat) c.grid[seat[0]][seat[1]] = { type:'student', s }; else c.unplaced.push(s); }
+  const res = placeWithRules(c, list, $('#arRules').checked && !$('#arRules').disabled, $('#arNew').checked);
+  delete c._before;
+  list.forEach((s, i) => { const p = res.pos[i] < res.seats.length ? res.seats[res.pos[i]] : null; if (p) c.grid[p[0]][p[1]] = { type:'student', s }; });
+  list.forEach((s, i) => { if (res.pos[i] >= res.seats.length) c.unplaced.push(s); });
   $('#arrangeModal').classList.remove('open'); commit();
-  toast('Students arranged' + (c.unplaced.length ? ' (' + c.unplaced.length + ' without a desk)' : '') + '.', true);
+  toast('Students arranged' + (c.unplaced.length ? ' (' + c.unplaced.length + ' without a desk)' : '') + '.'
+    + (res.broken ? ' ' + res.broken + (res.broken === 1 ? ' rule' : ' rules') + ' could not be met with this room.' : ''), true);
 });
 
+/* ============================ Saved seatings ============================ */
+function renderHistory(){
+  const c = cur(), ul = $('#histList'); ul.textContent = '';
+  if (!c.history.length){ ul.appendChild(el('li', 'tip', 'None saved yet.')); return; }
+  c.history.forEach(h => {
+    const li = el('li'); const t = el('span', null, h.name);
+    t.appendChild(el('small', null, h.date + ' · ' + h.rows + ' rows × ' + h.cols + ' desks'));
+    const use = el('button', 'btn', 'Use'); use.title = 'Seat students this way again';
+    use.addEventListener('click', () => useSeating(h.id));
+    const del = el('button', 'btn', '×'); del.title = 'Delete this saved seating'; del.setAttribute('aria-label', 'Delete ' + h.name);
+    del.addEventListener('click', () => { c.history = c.history.filter(x => x.id !== h.id); commit(); toast('Saved seating deleted.', true); });
+    li.append(t, use, del); ul.appendChild(li);
+  });
+}
+function useSeating(hid){
+  const c = cur(), h = c.history.find(x => x.id === hid); if (!h) return;
+  const byId = {}; allStudents(c).forEach(s => byId[s.id] = s);
+  c.rows = h.rows; c.cols = h.cols; c.grid = emptyGrid(h.rows, h.cols); c.unplaced = [];
+  h.cells.forEach((row, r) => row.forEach((v, col) => {
+    if (v === 'L') c.grid[r][col] = { type:'log' };
+    else if (v && byId[v]){ c.grid[r][col] = { type:'student', s: byId[v] }; delete byId[v]; }
+  }));
+  const left = Object.values(byId); c.unplaced = left;
+  commit();
+  toast('Seated as "' + h.name + '".' + (left.length ? ' ' + left.length + ' newer ' + (left.length === 1 ? 'student is' : 'students are') + ' in "Students without a desk".' : ''), true);
+}
+$('#saveSeating').addEventListener('click', async () => {
+  const c = cur();
+  if (!c.grid.some(row => row.some(cell => cell.type === 'student'))){ toast('Seat some students first.'); return; }
+  const name = await ask({ title:'Save this seating', message:'Give it a name so you can find it later.', input:'Seating ' + today(), ok:'Save' });
+  if (name && name.trim()){ saveSeating(c, name.trim()); commit(); toast('Seating saved.'); }
+});
+
+/* ============================ Print ============================ */
+let pr = { which:'one', copy:'teacher' };
+function renderPrint(){
+  const c = cur(), n = state.order.length;
+  $('#prWhichWrap').classList.toggle('hidden', n < 2);
+  $('#prAllBtn').textContent = 'All classes (' + n + ')';
+  if (n < 2) pr.which = 'one';
+  $$('#prWhich button').forEach(b => b.classList.toggle('on', b.dataset.v === pr.which));
+  $$('#prCopy button').forEach(b => b.classList.toggle('on', b.dataset.v === pr.copy));
+  $('#prSub').classList.toggle('hidden', pr.copy !== 'sub');
+  $('#prGroups').checked = c.subGroups;
+  if (document.activeElement !== $('#prNotes')) $('#prNotes').value = c.subNotes;
+  $('#prInfo').textContent = pr.which === 'all'
+    ? 'One page per class, ' + n + ' pages in all.' + (pr.copy === 'sub' ? ' Each class prints its own notes; pick a class in the toolbar to change its notes.' : '')
+    : 'One page.';
+}
+$('#printBtn').addEventListener('click', () => { renderPrint(); $('#printModal').classList.add('open'); setTimeout(() => $('#prGo').focus(), 30); });
+$('#prWhich').addEventListener('click', e => { const b = e.target.closest('button'); if (b){ pr.which = b.dataset.v; renderPrint(); } });
+$('#prCopy').addEventListener('click', e => { const b = e.target.closest('button'); if (b){ pr.copy = b.dataset.v; renderPrint(); } });
+$('#prGroups').addEventListener('change', e => { cur().subGroups = e.target.checked; save(); });
+$('#prNotes').addEventListener('input', e => { cur().subNotes = e.target.value.slice(0, 300); save(); });
+$('#prCancel').addEventListener('click', () => $('#printModal').classList.remove('open'));
+$('#printModal').addEventListener('keydown', e => { if (e.key === 'Escape') $('#printModal').classList.remove('open'); });
+/* Substitute copy: names only. Tags (IEP / 504 / ENL and any others), levels and rules are left off. */
+function subCopyOf(c){
+  const t = JSON.parse(JSON.stringify(c));
+  t.show.tags = false; t.show.metric = false; t.show.group = !!c.subGroups;
+  t.titleSuffix = 'Seating Chart (Substitute)';
+  t.grid.forEach(row => row.forEach(cell => { if (cell.type === 'student') cell.s = { id: cell.s.id, first: cell.s.first, last: cell.s.last, group: c.subGroups ? cell.s.group : '', tags: [], metric: '' }; }));
+  t.unplaced = []; t.apart = []; t.history = [];
+  t._notes = (c.subNotes || '').trim();
+  return t;
+}
+function buildPrintBatch(ids, sub){
+  const keepId = state.currentId, batch = $('#printBatch');
+  batch.textContent = '';
+  for (const id of ids){
+    const real = state.classes[id];
+    state.classes[id] = sub ? subCopyOf(real) : real; state.currentId = id;
+    try {
+      renderSheet();
+      const page = $('#sheet').cloneNode(true);
+      page.querySelectorAll('[id]').forEach(n => n.removeAttribute('id')); page.removeAttribute('id');
+      page.querySelectorAll('[contenteditable]').forEach(n => n.removeAttribute('contenteditable'));
+      page.querySelectorAll('.screen-only').forEach(n => n.remove());
+      if (sub) page.querySelectorAll('.pdfdata').forEach(n => n.remove());
+      page.style.transform = '';
+      page.classList.add(real.orientation === 'portrait' ? 'pg-p' : 'pg-l');
+      batch.appendChild(page);
+    } finally { state.classes[id] = real; }
+  }
+  state.currentId = keepId; renderSheet();
+}
+function endBatch(){ document.body.classList.remove('batch-print'); $('#printBatch').textContent = ''; }
+$('#prGo').addEventListener('click', () => {
+  $('#printModal').classList.remove('open');
+  if (pr.which === 'one' && pr.copy === 'teacher'){ window.print(); return; }
+  clearTimeout(saveTimer); StorageAdapter.save(state);
+  buildPrintBatch(pr.which === 'all' ? state.order.slice() : [state.currentId], pr.copy === 'sub');
+  document.body.classList.add('batch-print');
+  setTimeout(() => { window.print(); setTimeout(endBatch, 500); }, 50);
+});
+window.addEventListener('afterprint', () => { if (document.body.classList.contains('batch-print')) setTimeout(endBatch, 0); });
+
 /* ============================ Misc ============================ */
-$('#printBtn').addEventListener('click', () => window.print());
 $('#togglePanel').addEventListener('click', () => { document.body.classList.toggle('panel-hidden'); fitSheet(); });
 window.addEventListener('resize', fitSheet);
 window.addEventListener('beforeprint', () => { clearTimeout(saveTimer); StorageAdapter.save(state); updatePdfData(); });
