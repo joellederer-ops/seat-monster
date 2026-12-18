@@ -214,9 +214,14 @@ td:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
       <label class="check"><input type="checkbox" id="t_metric"> Reading level / math group</label>
       <label class="check"><input type="checkbox" id="t_daily"> Daily tracking boxes</label>
       <div class="sub-opts" id="dailyOpts">
-        <div class="field"><span class="lbl">Cycle length</span>
-          <div class="seg" id="cycleSeg"><button data-v="5">5 days</button><button data-v="6">6 days</button></div>
+        <div class="row2">
+          <div class="field"><label for="f_cycleLen">Days in cycle (1–12)</label><input type="number" id="f_cycleLen" min="1" max="12"></div>
+          <div class="field"><label for="f_pattern">This class meets on</label>
+            <select id="f_pattern"><option value="all">Every day</option><option value="odd">Odd days</option><option value="even">Even days</option><option value="custom">Custom labels</option></select>
+          </div>
         </div>
+        <div class="field" id="customDaysWrap"><label for="f_customDays">Box labels, separated by commas</label><input type="text" id="f_customDays" placeholder="D1, D3, D5, D7, D9"></div>
+        <p class="tip" id="dayPreview" style="margin:2px 0 6px"></p>
         <label class="check"><input type="checkbox" id="t_double"> Double period (split each day box)</label>
         <div class="row2" id="periodLabels">
           <div class="field"><label for="f_pa">Top half</label><input type="text" id="f_pa" placeholder="Mini-Lesson"></div>
@@ -417,7 +422,7 @@ function defaultClass(name){
     banner: 'FRONT OF ROOM / SMART BOARD',
     cols: 6, rows: 7, orientation: 'landscape',
     show: { group:true, tags:true, metric:true, daily:true, log:true },
-    cycle: 5, double: false, periodA: 'Mini-Lesson', periodB: 'Workshop',
+    cycleLen: 5, dayPattern: 'all', customDays: '', double: false, periodA: 'Mini-Lesson', periodB: 'Workshop',
     grid: emptyGrid(7, 6),   // grid[0] is Row 1 (front of room)
     unplaced: []
   };
@@ -462,7 +467,11 @@ function normalizeClass(raw){
   c.cols = clampDim(raw.cols); c.rows = clampDim(raw.rows);
   c.orientation = raw.orientation === 'portrait' ? 'portrait' : 'landscape';
   if (raw.show && typeof raw.show === 'object') for (const k in c.show) if (k in raw.show) c.show[k] = !!raw.show[k];
-  c.cycle = Number(raw.cycle) === 6 ? 6 : 5;
+  // older saves stored only "cycle" (5 or 6)
+  const len = Number(raw.cycleLen != null ? raw.cycleLen : raw.cycle);
+  c.cycleLen = len >= 1 && len <= 12 ? Math.round(len) : 5;
+  c.dayPattern = ['all','odd','even','custom'].includes(raw.dayPattern) ? raw.dayPattern : 'all';
+  c.customDays = str(raw.customDays, 200);
   c.double = !!raw.double;
   c.grid = emptyGrid(c.rows, c.cols);
   const g = Array.isArray(raw.grid) ? raw.grid : [];
@@ -555,6 +564,23 @@ function densityFor(c){
   return n >= 72 ? 0.8 : n >= 56 ? 0.86 : n >= 42 ? 0.93 : 1;
 }
 
+/* The labels for the day boxes (and the assignment log), e.g. D1-D5,
+   odd days D1 D3 D5 D7 D9 of a 10-day cycle, or the teacher's own labels. */
+const MAX_BOXES = 12;
+function dayLabels(c){
+  if (c.dayPattern === 'custom'){
+    const list = c.customDays.split(',').map(t => t.trim().slice(0, 10)).filter(Boolean).slice(0, MAX_BOXES);
+    if (list.length) return list;
+  }
+  const out = [];
+  for (let d = 1; d <= c.cycleLen; d++){
+    if (c.dayPattern === 'odd' && d % 2 === 0) continue;
+    if (c.dayPattern === 'even' && d % 2 === 1) continue;
+    out.push('D' + d);
+  }
+  return out.length ? out : ['D1'];
+}
+
 function buildStudentDesk(c, s){
   const d = el('div', 'desk student' + (c.show.daily ? '' : ' nodaily'));
   const top = el('div', 'ctop');
@@ -572,11 +598,11 @@ function buildStudentDesk(c, s){
   d.appendChild(top);
   if (c.show.daily){
     const days = el('div', 'days');
-    for (let i = 1; i <= c.cycle; i++){
+    for (const lab of dayLabels(c)){
       const day = el('div', 'day');
       day.appendChild(el('div', 'sub'));
       if (c.double) day.appendChild(el('div', 'sub'));
-      day.appendChild(el('span', 'dl', 'D' + i));
+      day.appendChild(el('span', 'dl', lab));
       days.appendChild(day);
     }
     d.appendChild(days);
@@ -589,9 +615,9 @@ function buildLog(c, h, w){
   box.appendChild(el('div', 'loghd', 'Assignment Log'));
   const shape = (h === 1 && w > 1) ? 'wide' : (w === 1 && h > 1) ? 'tall' : 'block';
   const body = el('div', 'logbody ' + shape);
-  for (let i = 1; i <= c.cycle; i++){
+  for (const lab of dayLabels(c)){
     const day = el('div', 'lday');
-    day.appendChild(el('div', 'lab', shape === 'tall' ? 'D' + i + ':' : 'D' + i));
+    day.appendChild(el('div', 'lab', shape === 'tall' ? lab + ':' : lab));
     const lines = el('div', 'lines');
     lines.appendChild(el('div', 'ln')); lines.appendChild(el('div', 'ln'));
     day.appendChild(lines);
@@ -696,7 +722,11 @@ function renderSidebar(){
   setVal('#f_cols', c.cols); setVal('#f_rows', c.rows);
   setVal('#f_pa', c.periodA); setVal('#f_pb', c.periodB);
   $$('#orientSeg button').forEach(b => b.classList.toggle('on', b.dataset.v === c.orientation));
-  $$('#cycleSeg button').forEach(b => b.classList.toggle('on', Number(b.dataset.v) === c.cycle));
+  setVal('#f_cycleLen', c.cycleLen); setVal('#f_customDays', c.customDays);
+  $('#f_pattern').value = c.dayPattern;
+  $('#f_cycleLen').closest('.field').classList.toggle('hidden', c.dayPattern === 'custom');
+  $('#customDaysWrap').classList.toggle('hidden', c.dayPattern !== 'custom');
+  $('#dayPreview').textContent = 'Boxes: ' + dayLabels(c).join('  ');
   $('#t_group').checked = c.show.group; $('#t_tags').checked = c.show.tags; $('#t_metric').checked = c.show.metric;
   $('#t_daily').checked = c.show.daily; $('#t_log').checked = c.show.log; $('#t_double').checked = c.double;
   $('#dailyOpts').classList.toggle('hidden', !c.show.daily);
@@ -994,7 +1024,13 @@ bindText('#f_week','weekOf'); bindText('#f_banner','banner'); bindText('#f_pa','
 $('#f_cols').addEventListener('change', e => setDims(e.target.value, cur().rows));
 $('#f_rows').addEventListener('change', e => setDims(cur().cols, e.target.value));
 $('#orientSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; cur().orientation = b.dataset.v; commit(); });
-$('#cycleSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; cur().cycle = Number(b.dataset.v); commit(); });
+$('#f_cycleLen').addEventListener('change', e => { const n = Math.round(Number(e.target.value)); cur().cycleLen = n >= 1 && n <= 12 ? n : cur().cycleLen; commit(); });
+$('#f_pattern').addEventListener('change', e => {
+  const c = cur(); c.dayPattern = e.target.value;
+  if (c.dayPattern === 'custom' && !c.customDays) c.customDays = dayLabels(Object.assign({}, c, {dayPattern:'all'})).join(', ');
+  commit();
+});
+$('#f_customDays').addEventListener('input', e => { cur().customDays = str(e.target.value, 200); save(); renderSheet(); $('#dayPreview').textContent = 'Boxes: ' + dayLabels(cur()).join('  '); });
 for (const k of ['group','tags','metric','daily','log']) $('#t_' + k).addEventListener('change', e => { cur().show[k] = e.target.checked; commit(); });
 $('#t_double').addEventListener('change', e => { cur().double = e.target.checked; commit(); });
 
