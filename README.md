@@ -21,4 +21,4 @@ Every printed page carries an invisible copy of what is on the chart (heading, l
 The sidebar and browser-tab icon use a small crop of the Seat Monster logo, embedded inside `index.html` (`const LOGO_SRC`) so the single file still works offline. To swap it, set `LOGO_SRC` to another image file name in the same folder, or to a `data:` URL.
 
 ---
-© J Lederer 2026. Seat Monster is an original invention of J Lederer.
+Seat Monster · a Textual Healing product · © J Lederer 2026. Seat Monster is an original invention of J Lederer.
